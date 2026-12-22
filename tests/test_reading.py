@@ -131,7 +131,7 @@ def test_doubts_can_be_settled_and_survive_a_rebuild(tmp_path, quiet, capsys):
     home = tmp_path / "home"
     (home / "recipes").parent.mkdir()
     (tmp_path / "recipes").rename(home / "recipes")
-    count = lambda: (run(home, "sql", "SELECT COUNT(*) FROM tx"), capsys.readouterr().out.split()[-1])[1]  # noqa: E731
+    count = lambda: (capsys.readouterr(), run(home, "sql", "SELECT COUNT(*) FROM tx"), capsys.readouterr().out.split()[2])[2]  # noqa: E731
     run(home, "import", tmp_path / "1.csv", tmp_path / "2.csv")
     assert "1 in doubt" in capsys.readouterr().out
     assert count() == "3"
@@ -257,3 +257,17 @@ def test_report_adds_up(pile, tmp_path, quiet, capsys):
     assert f"| 2025-03 | {inn / 100:,.2f} | {spent / 100:,.2f} |" in out
     assert "Swampflix | monthly" in out
     assert run(tmp_path, "report", "--year", 1999) == 1
+
+
+def test_find_and_sql_do_the_adding_up(pile, tmp_path, quiet, capsys):
+    folder, rows, files = pile
+    run(tmp_path, "learn", files[0], "--bank", BANK, "--currency", "USD")
+    run(tmp_path, "import", *files[:3])
+    capsys.readouterr()
+    snap = [r[2] for r in rows if "Snap" in r[1]]
+    out_, in_ = [a for a in snap if a < 0], [a for a in snap if a > 0]
+    run(tmp_path, "find", "snap", "hardware")
+    assert f"paid out {len(out_)} times, total {-sum(out_) / 100:.2f}. Got back or received {len(in_)} times, " \
+           f"total {sum(in_) / 100:.2f}" in capsys.readouterr().out
+    run(tmp_path, "sql", "SELECT date, amount, balance FROM tx WHERE text LIKE '%snap%'")
+    assert capsys.readouterr().out.strip().endswith(f"{len(snap)} rows. Added up: amount = {sum(snap) / 100:.2f}")

@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import sys
 from importlib import resources
 from pathlib import Path
@@ -15,6 +16,21 @@ from .store import Store, close_all, digest, holes
 KINDS = ["current", "savings", "card", "payments"]
 PROOF = {"balance": "every printed balance met", "totals": "opening and closing balance met",
          "partly": "balances met, but the last rows have none after them", "none": "NOT PROVEN: no balances in this file"}
+
+
+def _me():
+    """How the person started us, so that the commands we suggest work when pasted."""
+    if getattr(sys, "frozen", False):  # the one-file program
+        path = Path(sys.executable)
+        if shutil.which(path.stem) and Path(shutil.which(path.stem)).resolve() == path.resolve() and path.parent != Path.cwd():
+            return path.stem
+        if path.parent == Path.cwd():
+            return (".\\" if os.name == "nt" else "./") + path.name
+        return f'"{path}"'
+    return os.environ.get("BSGATOR_ME", "bsgator")
+
+
+ME = _me()
 
 
 def main(argv=None):
@@ -52,6 +68,11 @@ def main(argv=None):
     c.add_argument("query")
     c.add_argument("--json", action="store_true")
     c.add_argument("--limit", type=int, default=200)
+    c = s.add_parser("find", help="every payment to or from a name, with the totals")
+    c.add_argument("words", nargs="+")
+    c.add_argument("--from", dest="start", metavar="YYYY-MM-DD")
+    c.add_argument("--to", dest="end", metavar="YYYY-MM-DD")
+    c.add_argument("--list", action="store_true", help="show each payment too")
     c = s.add_parser("subscriptions", help="charges that keep coming back")
     c.add_argument("--json", action="store_true")
     c = s.add_parser("report", help="money in and out by month, top places, repeating charges")
@@ -89,12 +110,13 @@ def _recipes(a):
     if getattr(a, "format", None):
         recipes = [r for r in recipes if r.name == a.format]
         if not recipes:
-            raise Refused(f"no recipe is called {a.format}; see `bsgator formats`")
+            raise Refused(f"no recipe is called {a.format}; see `{ME} formats`")
     return recipes
 
 
 def do_import(a):
     store, recipes, bad = Store(a.home), _recipes(a), 0
+    where = "" if a.home == Path("~/BankStatementGator").expanduser() or "BSGATOR_HOME" in os.environ else f' --home "{a.home}"'
     known = {f["sha256"] for f in store.log()["files"]} if store.path.exists() else set()
     ready = []
     for path in dict.fromkeys(_files(a.paths, a.home)):
@@ -112,7 +134,7 @@ def do_import(a):
             ready.append((min(st.rows[0].date for st in sts), path, sha, recipe, sts))
         except recipebook.Unknown:
             bad += 1
-            print(f'NEW LAYOUT  {path.name}: run  bsgator learn "{path}" --bank "BANK NAME" --currency EUR')
+            print(f'NEW LAYOUT  {path.name}: run  {ME}{where} learn "{path}" --bank "BANK NAME" --currency EUR')
         except Refused as err:
             bad += 1
             print(f"REFUSED  {path.name}: {err}")
@@ -131,7 +153,7 @@ def do_import(a):
                 if got:
                     print(f"ATE      {path.name}: {got['rows']} rows, {got['new']} new, {got['rows'] - got['new']} already "
                           f"known, {span}, {PROOF[st.proof]} [{recipe.name}]"
-                          + (f"; {got['doubts']} in doubt, see `bsgator doubts`" if got["doubts"] else ""))
+                          + (f"; {got['doubts']} in doubt, see `{ME} doubts`" if got["doubts"] else ""))
             if db:
                 store.keep(path, sha, recipe, a.account)
                 db.commit()
@@ -156,8 +178,8 @@ def do_learn(a):
     try:
         got = learn.learn(path, name, a.bank, a.kind, a.currency.upper(), a.date_format)
     except Refused as err:
-        print(f"NOT LEARNED  {err}\nNext: `bsgator peek FILE` shows the layout with private parts masked, and "
-              f"`bsgator recipe-help` says how to write the recipe by hand. Put it in {target}")
+        print(f"NOT LEARNED  {err}\nNext: `{ME} peek FILE` shows the layout with private parts masked, and "
+              f"`{ME} recipe-help` says how to write the recipe by hand. Put it in {target}")
         return 1
     if fmt == "pdf":
         text = recipebook.read_pdf.full_text(path)
@@ -215,7 +237,7 @@ def do_check(a):
             print("  no holes: every day follows from the day before, to the cent")
     n = db.execute("SELECT COUNT(*) FROM doubts").fetchone()[0]
     if n:
-        print(f"{n} in doubt: see `bsgator doubts`")
+        print(f"{n} in doubt: see `{ME} doubts`")
     near = db.execute("""
         SELECT COUNT(*) FROM transactions x JOIN transactions y ON y.account_id=x.account_id
           AND y.amount_cents=x.amount_cents AND y.id<>x.id AND y.date > x.date AND julianday(y.date)-julianday(x.date)<=3
@@ -260,8 +282,25 @@ def do_sql(a):
         print(json.dumps([dict(zip(names, r)) for r in rows], ensure_ascii=False))
     else:
         _table(names, rows)
+        added = ask.sums(names, rows)
+        print(f"\n{len(rows)} row{'' if len(rows) == 1 else 's'}."
+              + (f" Added up: {added}" if added and len(rows) > 1 and not more else ""))
     if more:
         print(f"(stopped at {a.limit} rows; there are more)", file=sys.stderr)
+
+
+def do_find(a):
+    words = " ".join(a.words)
+    rows, lines = ask.find(Store(a.home).path, words, a.start, a.end)
+    if not rows:
+        print(f'Nothing found for "{words}".')
+        return
+    if a.list:
+        _table(["date", "merchant", "amount", "currency", "bank", "text"], rows)
+        print()
+    names = sorted({r[1] for r in rows})
+    print(f"Names that match: {', '.join(names[:15])}{' and more' if len(names) > 15 else ''}")
+    print("\n".join(lines))
 
 
 def do_subscriptions(a):
@@ -325,11 +364,11 @@ def do_demo(a):
     rows, files = fake.pile(folder)
     print(f"Made {len(files)} invented statements in {folder}. They overlap, and between them hold exactly "
           f"{len(rows)} different transactions.\n\nTry:\n"
-          f'  bsgator --home "{folder}/home" import "{folder}"\n'
-          f'  bsgator --home "{folder}/home" learn "{folder}/{files[0]}" --bank "First Bank of the Swamp" --currency USD\n'
-          f'  bsgator --home "{folder}/home" learn "{folder}/{files[-1]}" --bank "First Bank of the Swamp" --currency USD\n'
-          f'  bsgator --home "{folder}/home" import "{folder}"\n'
-          f'  bsgator --home "{folder}/home" check')
+          f'  {ME} --home "{folder}/home" import "{folder}"\n'
+          f'  {ME} --home "{folder}/home" learn "{folder}/{files[0]}" --bank "First Bank of the Swamp" --currency USD\n'
+          f'  {ME} --home "{folder}/home" learn "{folder}/{files[-1]}" --bank "First Bank of the Swamp" --currency USD\n'
+          f'  {ME} --home "{folder}/home" import "{folder}"\n'
+          f'  {ME} --home "{folder}/home" check')
 
 
 if __name__ == "__main__":

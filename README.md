@@ -140,6 +140,7 @@ Use one that can run commands on your computer, such as Claude Code, Codex, Open
 | --- | --- |
 | `bsgator import FOLDER` | Add statements |
 | `bsgator report` | See money in and out, and where it went |
+| `bsgator find coffee` | See how much you spent on something |
 | `bsgator subscriptions` | See charges that keep coming back |
 | `bsgator check` | See if anything is missing |
 | `bsgator doubts` | Answer the gator's questions |

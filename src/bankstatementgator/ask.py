@@ -33,6 +33,34 @@ def sql(path, query, limit):
         raise Refused(f"SQL: {err}") from None
 
 
+def sums(names, rows):
+    """Totals of the money and count columns, so nobody adds up rows in their head."""
+    out = []
+    for i, name in enumerate(names):
+        values = [r[i] for r in rows if r[i] is not None]
+        if name.lower() in ("id", "balance", "balance_cents", "account_id") or not values \
+                or not all(isinstance(v, (int, float)) for v in values):
+            continue
+        whole = all(isinstance(v, int) for v in values)
+        out.append(f"{name} = {sum(values) if whole else format(sum(values), '.2f')}")
+    return ", ".join(out)
+
+
+def find(path, words, start, end):
+    """Every transaction whose name holds these words, with counts and totals per currency."""
+    db = read_only(path)
+    like = f"%{words.strip()}%"
+    rows = db.execute("SELECT date, merchant, amount, currency, bank, text FROM tx WHERE (merchant LIKE ? OR text LIKE ?)"
+                      " AND date >= ? AND date <= ? ORDER BY date, id", (like, like, start or "", end or "9999")).fetchall()
+    lines = []
+    for cur in sorted({r[3] for r in rows}):
+        out = [round(r[2] * 100) for r in rows if r[3] == cur and r[2] < 0]
+        inn = [round(r[2] * 100) for r in rows if r[3] == cur and r[2] >= 0]
+        lines.append(f"{cur}: paid out {len(out)} times, total {-sum(out) / 100:.2f}. "
+                     f"Got back or received {len(inn)} times, total {sum(inn) / 100:.2f}.")
+    return rows, lines
+
+
 RHYTHMS = [("weekly", 6, 8, 52, 4), ("monthly", 26, 35, 12, 3), ("quarterly", 84, 98, 4, 3), ("yearly", 350, 380, 1, 2)]
 
 

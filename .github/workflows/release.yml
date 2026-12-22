@@ -1,6 +1,7 @@
 # Push a tag like v0.1.0 to build the ready-made programs and publish them.
 name: release
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 permissions:
@@ -15,6 +16,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.2
+      # No ready-made "cryptography" package exists for Intel Macs, so it is compiled
+      # there. Build OpenSSL into it, or it clashes with the copy Python brings.
+      - if: matrix.os == 'macos-15-intel'
+        run: |
+          echo "OPENSSL_STATIC=1" >> "$GITHUB_ENV"
+          echo "OPENSSL_DIR=$(brew --prefix openssl@3)" >> "$GITHUB_ENV"
       - run: uv run --python 3.12 --with pyinstaller python packaging/build.py
       - name: Try the finished program
         shell: bash
@@ -25,6 +32,7 @@ jobs:
           path: dist/bsgator-*
   publish:
     needs: build
+    if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

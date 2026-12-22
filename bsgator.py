@@ -29,4 +29,6 @@ if not READY.exists():
     venv.create(ENV, with_pip=True, clear=True)
     subprocess.run([str(PYTHON), "-m", "pip", "install", "-q", "--disable-pip-version-check", "-e", str(HERE)], check=True)
     READY.touch()
-sys.exit(subprocess.run([str(PYTHON), "-m", "bankstatementgator.cli", *sys.argv[1:]]).returncode)
+ME = f"{'py' if os.name == 'nt' else 'python3'} {sys.argv[0]}"
+sys.exit(subprocess.run([str(PYTHON), "-m", "bankstatementgator.cli", *sys.argv[1:]],
+                        env=os.environ | {"BSGATOR_ME": ME}).returncode)
