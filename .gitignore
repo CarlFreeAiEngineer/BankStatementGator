@@ -15,3 +15,6 @@ __pycache__/
 .pytest_cache/
 /dist/
 .DS_Store
+/.gator-env/
+/build/
+*.spec

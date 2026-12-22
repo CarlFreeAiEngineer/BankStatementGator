@@ -36,7 +36,7 @@ ATE      export-final-FINAL.csv: 244 rows, 113 new, 131 already known
 
 <img src="images/unplug.jpg" alt="The alligator smugly holds up an unplugged network cable: Go on. Unplug it. Outside the window a sad cloud presses its face to the glass." width="600">
 
-You need the internet once, to install it. After that, pull the plug. It still works.
+You need the internet once, to get it. After that, pull the plug. It still works.
 
 **One thing to know:** many AI helpers, like Claude and ChatGPT, run on someone else's computer. When you ask one about your money, it sees the answer. If you don't want that, use an AI that runs on your own computer, or just use the gator's reports. [Who sees what](specs/privacy.md)
 
@@ -83,25 +83,54 @@ If that fails, your AI helper can teach it. The helper sees only the shape of th
 
 **It can't do these yet:** scanned paper, OFX files, and PDFs with more than one account in them. Credit card PDFs with no column titles need some help from your AI helper.
 
-## Install it
+## Get it
 
-First install [uv](https://docs.astral.sh/uv/getting-started/installation/), a free tool that installs programs like this one. Then type this into a terminal (Mac, Windows or Linux):
+It is one file. There is nothing else to install. Open a terminal and paste the lines for your computer.
 
-```sh
-uv tool install git+https://github.com/CarlFreeAiEngineer/BankStatementGator
-```
-
-Want to try it with pretend money first?
+**Mac** (M1 or newer):
 
 ```sh
-bsgator demo swamp
+curl -L -o bsgator https://github.com/CarlFreeAiEngineer/BankStatementGator/releases/latest/download/bsgator-mac-arm64
+chmod +x bsgator
+./bsgator demo swamp
 ```
 
-That makes some pretend statements and tells you what to type next.
+**Windows** (in PowerShell):
+
+```powershell
+curl.exe -L -o bsgator.exe https://github.com/CarlFreeAiEngineer/BankStatementGator/releases/latest/download/bsgator-windows-x64.exe
+.\bsgator.exe demo swamp
+```
+
+**Linux:**
+
+```sh
+curl -L -o bsgator https://github.com/CarlFreeAiEngineer/BankStatementGator/releases/latest/download/bsgator-linux-x64
+chmod +x bsgator
+./bsgator demo swamp
+```
+
+Older Intel Mac? Use `bsgator-mac-x64`. Linux on an ARM chip? Use `bsgator-linux-arm64`.
+
+The last line makes some pretend statements, so you can play before you use real ones. It tells you what to type next.
+
+On this page we write `bsgator`. If you downloaded it this way, type `./bsgator` (Mac, Linux) or `.\bsgator.exe` (Windows), from the folder it is in.
+
+### Or run it from the code
+
+If you have Python 3.11 or newer, copy this project and run it. The first run sets itself up.
+
+```sh
+git clone https://github.com/CarlFreeAiEngineer/BankStatementGator
+cd BankStatementGator
+python3 bsgator.py demo swamp
+```
+
+If you use uv: `uv tool install git+https://github.com/CarlFreeAiEngineer/BankStatementGator`
 
 ## Use it with an AI helper
 
-Use one that can run commands on your computer, such as Claude Code, Codex, OpenCode or pi. Tell it:
+Use one that can run commands on your computer, such as Claude Code, Codex, OpenCode or pi. Tell it where the `bsgator` file is, and say:
 
 > Run `bsgator guide`. Then import the statements in my Downloads folder, and tell me what subscriptions I am paying for.
 
