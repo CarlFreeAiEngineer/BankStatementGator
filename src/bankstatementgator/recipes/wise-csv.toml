@@ -1,0 +1,16 @@
+bank = "Wise"
+kind = "current"
+currency = "EUR"         # each row names its own
+format = "csv"
+verified = "2026-12: real files, rows and amounts compared one for one with a separate importer"
+
+[csv]
+date = "Date"
+date_format = "%d-%m-%Y"
+text = ["Description"]
+amount = "Amount"
+balance = "Running Balance"
+ref = "TransferWise ID"
+kind = "Transaction Details Type"
+payee = ["Merchant", "Payee Name", "Payer Name"]
+currency = "Currency"

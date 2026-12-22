@@ -1,0 +1,14 @@
+bank = "Capital One"
+kind = "current"
+currency = "USD"
+format = "csv"
+verified = "2026-12: real files, rows and amounts compared one for one with a separate importer"
+
+[csv]
+date = "Transaction Date"
+date_format = "%m/%d/%y"
+text = ["Transaction Description"]
+amount = "Transaction Amount"
+direction = { column = "Transaction Type", out = "Debit", in = "Credit" }
+balance = "Balance"
+account = "Account Number"

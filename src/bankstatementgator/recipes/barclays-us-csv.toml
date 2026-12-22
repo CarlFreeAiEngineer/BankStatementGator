@@ -1,0 +1,13 @@
+bank = "Barclays US"
+kind = "card"
+currency = "USD"
+format = "csv"
+verified = "2026-12: real files, rows and amounts compared one for one with a separate importer"
+
+[csv]
+date = "Transaction Date"
+date_format = "%m/%d/%Y"
+text = ["Description"]
+amount = "Amount"
+kind = "Category"
+whole_days = true        # the site exports by date range, never part of a day

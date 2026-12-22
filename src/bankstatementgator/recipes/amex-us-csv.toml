@@ -1,0 +1,14 @@
+bank = "American Express"
+kind = "card"
+currency = "USD"
+format = "csv"
+verified = "2026-12: real files, rows and amounts compared one for one with a separate importer"
+
+[csv]
+date = "Date"
+date_format = "%m/%d/%Y"
+text = ["Description"]
+amount = "Amount"
+flip = true              # Amex prints charges as positive
+ref = "Reference"
+kind = "Category"

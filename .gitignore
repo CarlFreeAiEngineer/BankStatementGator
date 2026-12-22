@@ -1,0 +1,17 @@
+# Real statements and databases never belong here. Tests invent their own.
+*.db
+*.csv
+*.CSV
+*.pdf
+*.PDF
+*.xlsx
+*.ofx
+*.qfx
+/data/
+
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+/dist/
+.DS_Store

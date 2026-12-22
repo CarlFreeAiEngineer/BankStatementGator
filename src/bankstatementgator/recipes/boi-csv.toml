@@ -1,0 +1,15 @@
+bank = "Bank of Ireland"
+kind = "current"
+currency = "EUR"
+format = "csv"
+verified = "2026-12: real files, rows and amounts compared one for one with a separate importer"
+merchant_strip = ['^POS(C|\d\d[A-Z]{3})?\s+', '^(SEPA DD|SO|SP)\s+']
+
+[csv]
+date = "Date"
+date_format = "%d/%m/%Y"
+text = ["Details"]
+out = "Debit"
+in = "Credit"
+balance = "Balance"
+drop_newest_day = true   # payments still in progress; the bank rewrites them later

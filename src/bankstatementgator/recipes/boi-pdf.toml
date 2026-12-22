@@ -1,0 +1,19 @@
+bank = "Bank of Ireland"
+kind = "current"
+currency = "EUR"
+format = "pdf"
+verified = "2026-12: real files, rows and amounts compared one for one with a separate importer"
+merchant_strip = ['^POS(C|\d\d[A-Z]{3})?\s+', '^(SEPA DD|SO|SP)\s+']
+
+[pdf]
+detect = ['IBAN IE\d\d ?BOFI']
+account = 'IBAN (IE[0-9A-Z ]+)'
+date_format = "%d %b %Y"
+stop = ['^This is an eligible deposit']
+
+[pdf.columns]
+date = "Date"
+text = "Transaction details"
+out = "Payments - out"
+in = "Payments - in"
+balance = "Balance"

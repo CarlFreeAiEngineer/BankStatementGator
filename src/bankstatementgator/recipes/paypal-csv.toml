@@ -1,0 +1,16 @@
+bank = "PayPal"
+kind = "payments"
+currency = "USD"         # each row names its own
+format = "csv"
+verified = "2026-12: real files, rows and amounts compared one for one with a separate importer"
+
+[csv]
+date = "Date"
+date_format = "%m/%d/%Y"
+text = ["Name", "Type"]
+amount = "Net"
+balance = "Balance"
+ref = "Transaction ID"
+kind = "Type"
+payee = "Name"
+currency = "Currency"

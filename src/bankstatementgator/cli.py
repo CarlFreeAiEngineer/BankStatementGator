@@ -1,0 +1,328 @@
+"""The bsgator command."""
+
+import argparse
+import json
+import os
+import re
+import sys
+from importlib import resources
+from pathlib import Path
+
+from . import ask, fake, learn, offline, recipebook
+from .model import Refused
+from .store import Store, digest, holes
+
+KINDS = ["current", "savings", "card", "payments"]
+PROOF = {"balance": "every printed balance met", "totals": "opening and closing balance met",
+         "partly": "balances met, but the last rows have none after them", "none": "NOT PROVEN: no balances in this file"}
+
+
+def main(argv=None):
+    offline.lock()
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    p = argparse.ArgumentParser(prog="bsgator", description="Bank, card and PayPal statements into a private database "
+                                "on this computer. Agents: run `bsgator guide` first.")
+    p.add_argument("--home", type=Path, default=Path(os.environ.get("BSGATOR_HOME", "~/BankStatementGator")),
+                   help="where the database lives (default ~/BankStatementGator, or BSGATOR_HOME)")
+    s = p.add_subparsers(dest="cmd", required=True, metavar="COMMAND")
+    c = s.add_parser("import", help="eat statements: files or whole folders")
+    c.add_argument("paths", nargs="+", type=Path)
+    c.add_argument("--format", help="use this recipe only")
+    c.add_argument("--account", help="a name for the account, when the file does not say")
+    c.add_argument("--dry-run", action="store_true", help="read and prove, store nothing")
+    c = s.add_parser("learn", help="work out a layout nobody has written a recipe for")
+    c.add_argument("path", type=Path)
+    c.add_argument("--bank", required=True)
+    c.add_argument("--kind", choices=KINDS, default="current")
+    c.add_argument("--currency", required=True, help="EUR, USD, ...")
+    c.add_argument("--name", help="recipe name (default: from the bank)")
+    c.add_argument("--date-format", help="settle 03/04: %%d/%%m/%%Y or %%m/%%d/%%Y")
+    c.add_argument("--unproven", action="store_true", help="save it even though the file has no balances to prove it")
+    c = s.add_parser("peek", help="show a file's layout with everything private masked")
+    c.add_argument("path", type=Path)
+    s.add_parser("formats", help="list the layouts it knows")
+    s.add_parser("recipe-help", help="how to write a recipe by hand")
+    s.add_parser("check", help="what is stored, what is missing, what is not proven")
+    c = s.add_parser("doubts", help="rows kept once that might really be two")
+    c.add_argument("--same", type=int, metavar="N")
+    c.add_argument("--different", type=int, metavar="N")
+    c = s.add_parser("sql", help="ask a read-only question")
+    c.add_argument("query")
+    c.add_argument("--json", action="store_true")
+    c.add_argument("--limit", type=int, default=200)
+    c = s.add_parser("subscriptions", help="charges that keep coming back")
+    c.add_argument("--json", action="store_true")
+    s.add_parser("rebuild", help="build the database again from the kept statements")
+    c = s.add_parser("demo", help="make a folder of invented statements to play with")
+    c.add_argument("folder", type=Path)
+    s.add_parser("guide", help="instructions for an AI agent")
+    a = p.parse_args(argv)
+    a.home = a.home.expanduser()
+    try:
+        return globals()["do_" + a.cmd.replace("-", "_")](a) or 0
+    except Refused as err:
+        print(f"REFUSED  {err}")
+        return 1
+
+
+def _files(paths, home):
+    home = home.resolve()
+    for path in paths:
+        path = path.expanduser()
+        if path.is_dir():
+            yield from sorted(f for f in path.rglob("*") if f.suffix.lower() in (".csv", ".pdf", ".tsv") and f.is_file()
+                              and home not in f.resolve().parents)
+        elif path.exists():
+            yield path
+        else:
+            raise Refused(f"no such file: {path}")
+
+
+def _recipes(a):
+    recipes = recipebook.load_all(a.home)
+    if getattr(a, "format", None):
+        recipes = [r for r in recipes if r.name == a.format]
+        if not recipes:
+            raise Refused(f"no recipe is called {a.format}; see `bsgator formats`")
+    return recipes
+
+
+def do_import(a):
+    store, recipes, bad = Store(a.home), _recipes(a), 0
+    known = {f["sha256"] for f in store.log()["files"]} if store.path.exists() else set()
+    ready = []
+    for path in dict.fromkeys(_files(a.paths, a.home)):
+        sha = digest(path)
+        if sha in known and not a.dry_run:
+            print(f"SEEN     {path.name}: you already fed me that one")
+            continue
+        known.add(sha)
+        try:
+            recipe, sts = recipebook.read_file(path, recipes)
+            sts = [st for st in sts if st.rows]
+            if not sts:
+                print(f"EMPTY    {path.name}: no transactions in it")
+                continue
+            ready.append((min(st.rows[0].date for st in sts), path, sha, recipe, sts))
+        except recipebook.Unknown:
+            bad += 1
+            print(f'NEW LAYOUT  {path.name}: run  bsgator learn "{path}" --bank "BANK NAME" --currency EUR')
+        except Refused as err:
+            bad += 1
+            print(f"REFUSED  {path.name}: {err}")
+    # Files that print their account number go first, so the others have an account to join.
+    ready.sort(key=lambda r: (all(st.account is None for st in r[4]), r[0]))
+    db = None if a.dry_run or not ready else store.open()
+    log = store.log()
+    for _, path, sha, recipe, sts in ready:
+        try:
+            for st in sts:
+                span = f"{st.rows[0].date} to {st.rows[-1].date}"
+                if a.dry_run:
+                    print(f"GOOD     {path.name}: {len(st.rows)} rows, {span}, {PROOF[st.proof]} [{recipe.name}]")
+                    continue
+                got = store.add(db, sha, path.name, recipe, st, a.account, log["different"])
+                if got:
+                    print(f"ATE      {path.name}: {got['rows']} rows, {got['new']} new, {got['rows'] - got['new']} already "
+                          f"known, {span}, {PROOF[st.proof]} [{recipe.name}]"
+                          + (f"; {got['doubts']} in doubt, see `bsgator doubts`" if got["doubts"] else ""))
+            if db:
+                store.keep(path, sha, recipe, a.account)
+                db.commit()
+        except Refused as err:
+            db.rollback()
+            bad += 1
+            print(f"REFUSED  {path.name}: {err}")
+    return 1 if bad else 0
+
+
+def do_learn(a):
+    path = a.path.expanduser()
+    if not path.exists():
+        raise Refused(f"no such file: {path}")
+    fmt = "pdf" if path.suffix.lower() == ".pdf" else "csv"
+    name = a.name or re.sub(r"[^a-z0-9]+", "-", a.bank.lower()).strip("-") + "-" + fmt
+    if not re.fullmatch(r"[\w-]+", name):
+        raise Refused("a recipe name is letters, digits and dashes")
+    target = a.home / "recipes" / f"{name}.toml"
+    if target.exists():
+        raise Refused(f"there is already a recipe at {target}; give another --name, or move that one away")
+    try:
+        got = learn.learn(path, name, a.bank, a.kind, a.currency.upper(), a.date_format)
+    except Refused as err:
+        print(f"NOT LEARNED  {err}\nNext: `bsgator peek FILE` shows the layout with private parts masked, and "
+              f"`bsgator recipe-help` says how to write the recipe by hand. Put it in {target}")
+        return 1
+    if fmt == "pdf":
+        text = recipebook.read_pdf.full_text(path)
+        if re.search(re.escape(a.bank), text, re.I):
+            got.recipe.options["detect"] = [re.escape(a.bank).replace(r"\ ", " ")]
+        else:
+            print(f'Note: the words "{a.bank}" are not in this PDF, so the recipe goes by its column headings alone.')
+        if re.search(r"^.*\baccount (number|no\.?):? *([0-9][0-9 -]{4,})", text, re.I | re.M):
+            got.recipe.options["account"] = r"\baccount (?:number|no\.?):? *([0-9][0-9 -]{4,})"
+    if got.proof == "none" and not a.unproven:
+        print(f"NOT SAVED  {got.rows} rows read. {got.note}\nThe guess:\n\n{recipebook.to_toml(got.recipe)}\n"
+              "If it looks right, run the same command with --unproven.")
+        return 1
+    got.recipe.verified = f"learned from one file of {got.rows} rows; {got.checks} printed balances met"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(recipebook.to_toml(got.recipe), "utf-8")
+    print(f"LEARNED  {name}: {got.rows} rows, {got.checks} printed balances met. Saved in {target}\n"
+          "It holds column headings and no transactions, so it is safe to share: "
+          "https://github.com/CarlFreeAiEngineer/BankStatementGator/blob/main/CONTRIBUTING.md")
+
+
+def do_peek(a):
+    print(learn.peek(a.path.expanduser()))
+
+
+def do_formats(a):
+    for r in sorted(recipebook.load_all(a.home), key=lambda r: r.name):
+        print(f"{r.name:24} {r.bank}, {r.kind}, {r.format} ({r.origin}). {r.verified}")
+
+
+def do_recipe_help(a):
+    print(resources.files(__package__).joinpath("recipes.md").read_text("utf-8"))
+
+
+def do_guide(a):
+    print(resources.files(__package__).joinpath("guide.md").read_text("utf-8"))
+
+
+def do_check(a):
+    db = ask.read_only(Store(a.home).path)
+    trouble = 0
+    for id_, bank, kind, cur, label in db.execute("SELECT id, bank, kind, currency, label FROM accounts ORDER BY id"):
+        rows = db.execute("SELECT date, amount_cents, balance_cents FROM transactions WHERE account_id=? ORDER BY date, id",
+                          (id_,)).fetchall()
+        print(f"{bank} {kind} {label} ({cur}): {len(rows)} transactions, {rows[0][0]} to {rows[-1][0]}")
+        known = [r for r in rows if r[2] is not None]
+        if len(known) < len(rows):
+            print("  no balances to check against, so missing rows cannot be noticed")
+            continue
+        gaps, _ = holes(known)
+        for after, by in gaps:
+            trouble += 1
+            print(f"  HOLE: something is missing after {after} and by {by}")
+        if not gaps:
+            print("  no holes: every day follows from the day before, to the cent")
+    n = db.execute("SELECT COUNT(*) FROM doubts").fetchone()[0]
+    if n:
+        print(f"{n} in doubt: see `bsgator doubts`")
+    near = db.execute("""
+        SELECT COUNT(*) FROM transactions x JOIN transactions y ON y.account_id=x.account_id
+          AND y.amount_cents=x.amount_cents AND y.id<>x.id AND y.date > x.date AND julianday(y.date)-julianday(x.date)<=3
+        WHERE x.balance_cents IS NULL AND NOT EXISTS (
+          SELECT 1 FROM sightings a JOIN imports i ON i.id=a.import_id JOIN sightings b JOIN imports j ON j.id=b.import_id
+          WHERE a.transaction_id=x.id AND b.transaction_id=y.id AND i.recipe=j.recipe)""").fetchone()[0]
+    if near:
+        print(f"{near} pairs have the same amount within 3 days but come from different layouts; they may be one "
+              "transaction dated two ways")
+    return 1 if trouble else 0
+
+
+def do_doubts(a):
+    store = Store(a.home)
+    if a.same is not None or a.different is not None:
+        n = a.same if a.same is not None else a.different
+        if not store.path.exists():
+            raise Refused("there is no database yet")
+        store.decide(store.open(), n, a.different is not None, [])
+        print("Noted. A rebuild will remember it.")
+        return
+    rows = ask.read_only(store.path).execute(
+        "SELECT d.id, t.date, t.amount_cents, t.text, i.file, s.place FROM doubts d JOIN transactions t ON t.id=d.transaction_id"
+        " JOIN imports i ON i.id=d.import_id JOIN sightings s ON s.import_id=d.import_id AND s.row_no=d.row_no ORDER BY t.date").fetchall()
+    for id_, d, c, text, file, place in rows:
+        print(f"{id_}: {d}  {c / 100:.2f}  {text}  (stored already; seen again in {file}, {place})")
+    print(f"{len(rows)} in doubt. Settle each with --same N (one transaction) or --different N (two)." if rows
+          else "No doubts.")
+
+
+def _table(names, rows):
+    cells = [[("" if v is None else str(v)) for v in r] for r in rows]
+    wide = [max([len(n), *(len(r[i]) for r in cells)]) for i, n in enumerate(names)]
+    for r in [names, ["-" * w for w in wide], *cells]:
+        print("  ".join(v.ljust(w) for v, w in zip(r, wide)).rstrip())
+
+
+def do_sql(a):
+    names, rows = ask.sql(Store(a.home).path, a.query, a.limit)
+    more, rows = len(rows) > a.limit, rows[:a.limit]
+    if a.json:
+        print(json.dumps([dict(zip(names, r)) for r in rows], ensure_ascii=False))
+    else:
+        _table(names, rows)
+    if more:
+        print(f"(stopped at {a.limit} rows; there are more)", file=sys.stderr)
+
+
+def do_subscriptions(a):
+    subs = ask.subscriptions(Store(a.home).path)
+    if a.json:
+        print(json.dumps(subs, ensure_ascii=False))
+    elif not subs:
+        print("Nothing repeats yet.")
+    else:
+        names = list(subs[0])
+        _table(names, [[("yes" if v else "stopped") if k == "active" else v for k, v in s.items()] for s in subs])
+
+
+def do_rebuild(a):
+    store = Store(a.home)
+    log, recipes = store.log(), {r.name: r for r in recipebook.load_all(a.home)}
+    fresh = Store(a.home)
+    fresh.path = a.home / "gator.db.new"
+    fresh.path.unlink(missing_ok=True)
+    db = fresh.open()
+    same = {tuple(x) for x in log.get("same", [])}
+    for f in log["files"]:
+        path = a.home / f["file"]
+        if not path.exists() or digest(path) != f["sha256"]:
+            db.close()
+            fresh.path.unlink()
+            raise Refused(f"{f['file']} is missing or changed; the old database is untouched")
+        if f["recipe"] not in recipes:
+            db.close()
+            fresh.path.unlink()
+            raise Refused(f"recipe {f['recipe']} is gone; the old database is untouched")
+        try:
+            recipe, sts = recipebook.read_file(path, [recipes[f["recipe"]]])
+            for st in sts:
+                if st.rows:
+                    fresh.add(db, f["sha256"], path.name, recipe, st, f["account"], log["different"])
+        except Refused as err:
+            db.close()
+            fresh.path.unlink()
+            raise Refused(f"{f['file']}: {err}; the old database is untouched") from None
+    for id_, sha, n in db.execute("SELECT d.id, i.sha256, d.row_no FROM doubts d JOIN imports i ON i.id=d.import_id").fetchall():
+        if (sha, n) in same:
+            db.execute("DELETE FROM doubts WHERE id=?", (id_,))
+    db.commit()
+    count = db.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
+    db.close()
+    if store.path.exists():
+        store.path.replace(a.home / "gator.db.old")
+    fresh.path.replace(store.path)
+    print(f"Rebuilt from {len(log['files'])} statements: {count} transactions. The old one is gator.db.old")
+
+
+def do_demo(a):
+    folder = a.folder.expanduser()
+    if folder.exists() and any(folder.iterdir()):
+        raise Refused(f"{folder} is not empty")
+    rows, files = fake.pile(folder)
+    print(f"Made {len(files)} invented statements in {folder}. They overlap, and between them hold exactly "
+          f"{len(rows)} different transactions.\n\nTry:\n"
+          f'  bsgator --home "{folder}/home" import "{folder}"\n'
+          f'  bsgator --home "{folder}/home" learn "{folder}/{files[0]}" --bank "First Bank of the Swamp" --currency USD\n'
+          f'  bsgator --home "{folder}/home" learn "{folder}/{files[-1]}" --bank "First Bank of the Swamp" --currency USD\n'
+          f'  bsgator --home "{folder}/home" import "{folder}"\n'
+          f'  bsgator --home "{folder}/home" check')
+
+
+if __name__ == "__main__":
+    sys.exit(main())
