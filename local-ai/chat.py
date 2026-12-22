@@ -26,6 +26,7 @@ p = argparse.ArgumentParser(description="Talk about your money with an AI that r
 p.add_argument("question", nargs="*")
 p.add_argument("--model", default="qwen3.5:9b")
 p.add_argument("--context", type=int, default=16384, help="how much the model can keep in mind (more needs more memory)")
+p.add_argument("--fast", action="store_true", help="answer without thinking first: quicker, but wrong more often")
 a = p.parse_args()
 
 for need, where in (("ollama", "https://ollama.com/download"), ("pi", "https://pi.dev"), ("bsgator", "the README")):
@@ -49,7 +50,7 @@ prompt = guide + ("\nYou have one tool, bash, to run `bsgator` commands. Run a c
                   "Then answer in one or two short sentences with the exact figures.\n")
 cmd = ["pi", "--no-session", "--offline", "--no-extensions", "--no-skills", "--no-context-files", "--no-mcp",
        "--no-prompt-templates", "--tools", "bash", "--system-prompt", prompt, "--provider", "ollama", "--model", tag,
-       "--thinking", "off"]
+       "--thinking", "off" if a.fast else "low"]
 if a.question:
     cmd += ["-p", " ".join(a.question)]
 if sys.platform == "darwin":

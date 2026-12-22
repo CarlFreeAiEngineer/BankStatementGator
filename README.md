@@ -137,7 +137,7 @@ Use one that can run commands on your computer, such as Claude Code, Codex, Open
 
 ### Or an AI that never goes online
 
-You can run the AI on your own computer too. Then nothing leaves, not even your questions. We tried it on a laptop with the internet blocked. An AI of ordinary size got 15 of 16 money questions right. [How to set it up](local-ai/README.md)
+You can run the AI on your own computer too. Then nothing leaves, not even your questions. We tried it on a laptop with the internet blocked. It got all 24 of our test questions right, twice. It is slower than the big online ones: about a minute per answer. [How to set it up](local-ai/README.md)
 
 ## Use it by yourself
 
@@ -145,6 +145,7 @@ You can run the AI on your own computer too. Then nothing leaves, not even your 
 | --- | --- |
 | `bsgator import FOLDER` | Add statements |
 | `bsgator report` | See money in and out, and where it went |
+| `bsgator balance` | See how much is in each account |
 | `bsgator find coffee` | See how much you spent on something |
 | `bsgator subscriptions` | See charges that keep coming back |
 | `bsgator check` | See if anything is missing |

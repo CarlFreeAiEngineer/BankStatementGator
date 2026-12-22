@@ -76,6 +76,8 @@ def main(argv=None):
     c.add_argument("--from", dest="start", metavar="YYYY-MM-DD")
     c.add_argument("--to", dest="end", metavar="YYYY-MM-DD")
     c.add_argument("--list", action="store_true", help="show each payment too")
+    c = s.add_parser("balance", help="how much is in each account")
+    c.add_argument("--on", metavar="YYYY-MM-DD", help="at the end of this day (default: the newest day known)")
     c = s.add_parser("subscriptions", help="charges that keep coming back")
     c.add_argument("--json", action="store_true")
     c = s.add_parser("report", help="money in and out by month, top places, repeating charges")
@@ -239,6 +241,13 @@ def do_recipe_help(a):
 
 def do_guide(a):
     print(resources.files(__package__).joinpath("guide.md").read_text("utf-8"))
+    print("## What is in the database now\n\n" + ask.summary(Store(a.home).path))
+
+
+def do_balance(a):
+    for name, cur, day, cents in ask.balances(Store(a.home).path, a.on):
+        print(f"{name}: " + (f"{cents / 100:.2f} {cur}" if cents is not None else f"not known, its files print no balance ({cur})")
+              + f", last change {day}")
 
 
 def do_check(a):

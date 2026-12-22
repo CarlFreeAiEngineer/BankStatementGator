@@ -282,3 +282,16 @@ def test_import_learns_on_the_way(pile, tmp_path, quiet, capsys):
     assert capsys.readouterr().out.split()[2] == str(len(rows))
     assert run(tmp_path, "learn", files[1], "--bank", BANK, "--currency", "USD") == 0
     assert "KNOWN" in capsys.readouterr().out
+
+
+def test_balance_and_guide(pile, tmp_path, quiet, capsys):
+    folder, rows, files = pile
+    run(tmp_path, "import", folder, "--bank", BANK, "--currency", "USD")
+    capsys.readouterr()
+    run(tmp_path, "balance")
+    assert f": {rows[-1][3] / 100:.2f} USD" in capsys.readouterr().out
+    run(tmp_path, "balance", "--on", "2025-06-30")
+    june = [r for r in rows if r[0] <= date(2025, 6, 30)][-1][3]
+    assert f": {june / 100:.2f} USD" in capsys.readouterr().out
+    run(tmp_path, "guide")
+    assert "678 transactions in USD, from 2025-01-01 to 2025-12-30" in capsys.readouterr().out

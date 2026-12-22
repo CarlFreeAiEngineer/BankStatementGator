@@ -7,7 +7,7 @@ from datetime import date
 from statistics import median
 
 from .model import Refused
-from .store import OPEN
+from .store import OPEN, holes
 
 READING = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
 
@@ -59,6 +59,26 @@ def find(path, words, start, end):
         lines.append(f"{cur}: paid out {len(out)} times, total {-sum(out) / 100:.2f}. "
                      f"Got back or received {len(inn)} times, total {sum(inn) / 100:.2f}.")
     return rows, lines
+
+
+def balances(path, on=None):
+    """Each account's balance at the end of a day -> [(account, currency, date of last change, cents or None)]."""
+    db, out = read_only(path), []
+    for id_, bank, kind, label, cur in db.execute("SELECT id, bank, kind, label, currency FROM accounts ORDER BY id").fetchall():
+        rows = db.execute("SELECT date, amount_cents, balance_cents FROM transactions WHERE account_id=? AND date<=?"
+                          " ORDER BY date, id", (id_, on or "9999")).fetchall()
+        if rows:
+            known = all(r[2] is not None for r in rows)
+            out.append((f"{bank} {kind} {label}", cur, rows[-1][0], holes(rows)[1] if known else None))
+    return out
+
+
+def summary(path):
+    """What there is to ask about: counts and dates only, nothing private."""
+    if not path.exists():
+        return "The database is empty. Import statements first."
+    rows = read_only(path).execute("SELECT currency, COUNT(*), MIN(date), MAX(date) FROM tx GROUP BY currency").fetchall()
+    return "\n".join(f"- {n} transactions in {cur}, from {a} to {b}" for cur, n, a, b in rows) or "The database is empty."
 
 
 RHYTHMS = [("weekly", 6, 8, 52, 4), ("monthly", 26, 35, 12, 3), ("quarterly", 84, 98, 4, 3), ("yearly", 350, 380, 1, 2)]

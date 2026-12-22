@@ -5,7 +5,7 @@
 """Can an AI model on this computer do the job? Give it pretend statements and
 questions with known answers, and mark it.
 
-    uv run local-ai/quiz.py qwen3.5:9b              # all questions
+    uv run local-ai/quiz.py qwen3.5:9b --thinking   # all questions
     uv run local-ai/quiz.py qwen3.5:9b --only 1,2   # some of them
     uv run local-ai/quiz.py qwen3.5:9b --file-it    # can it add the statements by itself?
 
@@ -67,6 +67,17 @@ def questions(rows):
         ("How much did I spend on groceries at Reed & Rush in the second half of 2025?",
          [out(lambda d, t: "reed" in t and d.month >= 7)]),
         ("On which date did I last pay the gym, and how much?", [39.0, "GYMDATE"]),
+        # 17 to 24 were written after a poor second run led to more fixes, again before trying them.
+        ("How much did I spend at The Damp Fork in May 2025?", [out(lambda d, t: "damp fork" in t and d.month == 5)]),
+        ("Which shop did I buy from most often, and how many times?", ["Mudbank", count(lambda d, t, a: "mudbank" in t)]),
+        ("How much rent did I pay over the whole year?", [14400.0]),
+        ("What was my smallest purchase, and where was it?", list(min((-a / 100, t) for _, t, a, _ in rows if a < 0))),
+        ("How many transactions are in my database?", [len(rows)]),
+        ("What was my account balance at the end of June 2025?", [[r for r in rows if r[0].month <= 6][-1][3] / 100]),
+        ("How much would I save per year if I cancelled both the gym and Croak Mobile?",
+         [(subs["Gator Gym"] + subs["Croak Mobile"]) * 12]),
+        ("How much did I spend at Lily Pad Books and Cypress Cinema put together?",
+         [out(lambda d, t: "lily pad" in t or "cinema" in t)]),
     ]
 
 
@@ -121,7 +132,7 @@ def main():
             subprocess.run([str(tool), "learn", str(pile / f), "--bank", BANK, "--currency", "USD"], env=env, check=True,
                            capture_output=True)
         subprocess.run([str(tool), "import", str(pile)], env=env, check=True, capture_output=True)
-    prompt = (ROOT / "src/bankstatementgator/guide.md").read_text("utf-8") + (
+    prompt = subprocess.run([str(tool), "guide"], env=env, check=True, capture_output=True, encoding="utf-8").stdout + (
         "\nYou have one tool, bash, to run `bsgator` commands. Run a command before you answer; never guess. "
         "Then answer in one or two short sentences with the exact figures.\n")
 
@@ -159,7 +170,7 @@ def main():
             if a.verbose:
                 print("\n".join("      $ " + c for c in commands))
             return 0 if ok else 1
-        todo = [int(x) for x in a.only.split(",")] if a.only else range(1, 17)
+        todo = [int(x) for x in a.only.split(",")] if a.only else range(1, 25)
         score, total = 0, 0.0
         for n in todo:
             q, wanted = questions(rows)[n - 1]

@@ -71,7 +71,9 @@ CREATE TABLE doubts (               -- kept once, might really be two
 );
 CREATE VIEW tx AS                   -- the one to ask questions of
 SELECT t.id, t.date, substr(t.date, 1, 7) AS month, a.bank, a.kind AS account_kind, a.label AS account,
-       COALESCE(t.payee, t.merchant) AS merchant, t.amount_cents / 100.0 AS amount, a.currency,
+       COALESCE(t.payee, t.merchant) AS merchant, t.amount_cents / 100.0 AS amount,
+       CASE WHEN t.amount_cents < 0 THEN -t.amount_cents / 100.0 END AS money_out,
+       CASE WHEN t.amount_cents > 0 THEN t.amount_cents / 100.0 END AS money_in, a.currency,
        t.balance_cents / 100.0 AS balance, t.kind, t.text
 FROM transactions t JOIN accounts a ON a.id = t.account_id;
 """

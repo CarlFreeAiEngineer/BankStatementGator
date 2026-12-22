@@ -8,7 +8,7 @@ What the gator learns is saved as a **recipe**: a short text file that says thin
 
 ## Step 1: The gator guesses (works now)
 
-`bsgator learn FILE` tries each way of reading the page. Which column is the date? Which is money out? Is 03/04 in March or April? It keeps the one where every balance works out. This takes a few seconds and uses no AI.
+When you import a file and say which bank it is from, the gator tries each way of reading the page. Which column is the date? Which is money out? Is 03/04 in March or April? It keeps the one where every balance works out. This takes a few seconds and uses no AI.
 
 We tested this by hiding our own recipes and giving it real statements. It worked out all five kinds that print balances. Two kinds don't print balances. It read those too, but said it couldn't prove them.
 
@@ -36,4 +36,4 @@ The old recipe stops working, and the gator refuses the file instead of reading 
 2. **OFX and QFX files.** Many US banks offer these. They are all alike, so one reader covers every bank.
 3. **More than one account in a PDF.** The gator can't read these yet.
 4. **Scanned paper.** The computer has to turn a picture into words, and it makes mistakes. The math will catch wrong numbers, so a scan gets in only if it adds up.
-5. **Step 2 with a small AI on your own computer.** Then the whole thing works unplugged. Done when an AI that fits on a normal laptop can write recipes that work.
+5. **Step 2 with a small AI on your own computer.** A small AI can already do step 1 and answer questions with no internet ([how well](../local-ai/README.md)). Writing a recipe from `peek` has not been tried yet. Done when an AI that fits on a normal laptop can write recipes that work.
