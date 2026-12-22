@@ -1,6 +1,6 @@
 [project]
 name = "bankstatementgator"
-version = "0.1.1"
+version = "0.1.2"
 description = "Your bank knows where your money went. Now you can ask it. Bank statements into one private database on your own computer."
 readme = "README.md"
 license = "Apache-2.0"

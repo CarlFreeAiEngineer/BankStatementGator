@@ -271,3 +271,14 @@ def test_find_and_sql_do_the_adding_up(pile, tmp_path, quiet, capsys):
            f"total {sum(in_) / 100:.2f}" in capsys.readouterr().out
     run(tmp_path, "sql", "SELECT date, amount, balance FROM tx WHERE text LIKE '%snap%'")
     assert capsys.readouterr().out.strip().endswith(f"{len(snap)} rows. Added up: amount = {sum(snap) / 100:.2f}")
+
+
+def test_import_learns_on_the_way(pile, tmp_path, quiet, capsys):
+    folder, rows, files = pile
+    assert run(tmp_path, "import", folder, "--bank", BANK, "--currency", "USD") == 0
+    out = capsys.readouterr().out
+    assert out.count("LEARNED") == 2 and out.count("ATE") == 4
+    run(tmp_path, "sql", "SELECT COUNT(*) FROM tx")
+    assert capsys.readouterr().out.split()[2] == str(len(rows))
+    assert run(tmp_path, "learn", files[1], "--bank", BANK, "--currency", "USD") == 0
+    assert "KNOWN" in capsys.readouterr().out

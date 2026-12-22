@@ -38,7 +38,7 @@ ATE      export-final-FINAL.csv: 244 rows, 113 new, 131 already known
 
 You need the internet once, to get it. After that, pull the plug. It still works.
 
-**One thing to know:** many AI helpers, like Claude and ChatGPT, run on someone else's computer. When you ask one about your money, it sees the answer. If you don't want that, use an AI that runs on your own computer, or just use the gator's reports. [Who sees what](specs/privacy.md)
+**One thing to know:** many AI helpers, like Claude and ChatGPT, run on someone else's computer. When you ask one about your money, it sees the answer. If you don't want that, [use an AI that runs on your own computer](local-ai/README.md), or just use the gator's reports. [Who sees what](specs/privacy.md)
 
 ### It never counts the same payment twice
 
@@ -70,11 +70,12 @@ There are thousands of banks. The gator knows six so far:
 - Barclays (US)
 - Capital One 360
 
-**If yours is not here, it can often learn.** Show it one statement:
+**If yours is not here, it can often learn.** Just tell it which bank it is:
 
 ```console
-$ bsgator learn statement.pdf --bank "First Bank of the Swamp" --currency USD
+$ bsgator import statement.pdf --bank "First Bank of the Swamp" --currency USD
 LEARNED  first-bank-of-the-swamp-pdf: 289 rows, 123 printed balances met.
+ATE      statement.pdf: 289 rows, 289 new, 0 already known
 ```
 
 It tries different ways to read the page until the math works out.
@@ -134,6 +135,10 @@ Use one that can run commands on your computer, such as Claude Code, Codex, Open
 
 > Run `bsgator guide`. Then import the statements in my Downloads folder, and tell me what subscriptions I am paying for.
 
+### Or an AI that never goes online
+
+You can run the AI on your own computer too. Then nothing leaves, not even your questions. We tried it on a laptop with the internet blocked. An AI of ordinary size got 15 of 16 money questions right. [How to set it up](local-ai/README.md)
+
 ## Use it by yourself
 
 | Type this | To do this |
@@ -144,7 +149,7 @@ Use one that can run commands on your computer, such as Claude Code, Codex, Open
 | `bsgator subscriptions` | See charges that keep coming back |
 | `bsgator check` | See if anything is missing |
 | `bsgator doubts` | Answer the gator's questions |
-| `bsgator learn FILE --bank "NAME" --currency USD` | Teach it a new bank |
+| `bsgator import FOLDER --bank "NAME" --currency USD` | Add statements from a new bank |
 | `bsgator sql "SELECT ..."` | Ask anything, if you know SQL |
 
 Your database is in a folder called `BankStatementGator` in your home folder. It is yours. Delete the folder and it is all gone.

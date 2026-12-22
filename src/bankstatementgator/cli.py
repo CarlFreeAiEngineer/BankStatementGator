@@ -47,6 +47,9 @@ def main(argv=None):
     c.add_argument("paths", nargs="+", type=Path)
     c.add_argument("--format", help="use this recipe only")
     c.add_argument("--account", help="a name for the account, when the file does not say")
+    c.add_argument("--bank", help="with --currency: learn any new layout on the way, as this bank's")
+    c.add_argument("--currency", help="EUR, USD, ...")
+    c.add_argument("--kind", choices=KINDS, default="current")
     c.add_argument("--dry-run", action="store_true", help="read and prove, store nothing")
     c = s.add_parser("learn", help="work out a layout nobody has written a recipe for")
     c.add_argument("path", type=Path)
@@ -126,7 +129,14 @@ def do_import(a):
             continue
         known.add(sha)
         try:
-            recipe, sts = recipebook.read_file(path, recipes)
+            try:
+                recipe, sts = recipebook.read_file(path, recipes)
+            except recipebook.Unknown:
+                if not (a.bank and a.currency) or a.format or a.dry_run:
+                    raise
+                _teach(a.home, path, a.bank, a.kind, a.currency)
+                recipes = _recipes(a)
+                recipe, sts = recipebook.read_file(path, recipes)
             sts = [st for st in sts if st.rows]
             if not sts:
                 print(f"EMPTY    {path.name}: no transactions in it")
@@ -134,7 +144,8 @@ def do_import(a):
             ready.append((min(st.rows[0].date for st in sts), path, sha, recipe, sts))
         except recipebook.Unknown:
             bad += 1
-            print(f'NEW LAYOUT  {path.name}: run  {ME}{where} learn "{path}" --bank "BANK NAME" --currency EUR')
+            print(f'NEW LAYOUT  {path.name}: which bank is it from? Then run  {ME}{where} import "{path}" '
+                  '--bank "BANK NAME" --currency USD')
         except Refused as err:
             bad += 1
             print(f"REFUSED  {path.name}: {err}")
@@ -168,37 +179,49 @@ def do_learn(a):
     path = a.path.expanduser()
     if not path.exists():
         raise Refused(f"no such file: {path}")
+    _teach(a.home, path, a.bank, a.kind, a.currency, a.name, a.date_format, a.unproven)
+
+
+def _teach(home, path, bank, kind, currency, name=None, date_format=None, unproven=False):
+    """Learn this file's layout and save the recipe, or refuse and say what to do next."""
     fmt = "pdf" if path.suffix.lower() == ".pdf" else "csv"
-    name = a.name or re.sub(r"[^a-z0-9]+", "-", a.bank.lower()).strip("-") + "-" + fmt
+    if not name:
+        try:
+            known, _ = recipebook.read_file(path, recipebook.load_all(home))
+            print(f"KNOWN    {path.name}: the recipe {known.name} already reads this. Just import it.")
+            return
+        except Refused:
+            pass
+        stem = re.sub(r"[^a-z0-9]+", "-", bank.lower()).strip("-") + "-" + fmt
+        name, n = stem, 2
+        while (home / "recipes" / f"{name}.toml").exists():
+            name, n = f"{stem}-{n}", n + 1
     if not re.fullmatch(r"[\w-]+", name):
         raise Refused("a recipe name is letters, digits and dashes")
-    target = a.home / "recipes" / f"{name}.toml"
+    target = home / "recipes" / f"{name}.toml"
     if target.exists():
         raise Refused(f"there is already a recipe at {target}; give another --name, or move that one away")
+    by_hand = (f"\nNext: `{ME} peek FILE` shows the layout with private parts masked, and `{ME} recipe-help` says how to "
+               f"write the recipe by hand. Put it in {target}")
     try:
-        got = learn.learn(path, name, a.bank, a.kind, a.currency.upper(), a.date_format)
+        got = learn.learn(path, name, bank, kind, currency.upper(), date_format)
     except Refused as err:
-        print(f"NOT LEARNED  {err}\nNext: `{ME} peek FILE` shows the layout with private parts masked, and "
-              f"`{ME} recipe-help` says how to write the recipe by hand. Put it in {target}")
-        return 1
+        raise Refused(f"could not learn this layout: {err}{by_hand}") from None
     if fmt == "pdf":
         text = recipebook.read_pdf.full_text(path)
-        if re.search(re.escape(a.bank), text, re.I):
-            got.recipe.options["detect"] = [re.escape(a.bank).replace(r"\ ", " ")]
+        if re.search(re.escape(bank), text, re.I):
+            got.recipe.options["detect"] = [re.escape(bank).replace(r"\ ", " ")]
         else:
-            print(f'Note: the words "{a.bank}" are not in this PDF, so the recipe goes by its column headings alone.')
+            print(f'Note: the words "{bank}" are not in this PDF, so the recipe goes by its column headings alone.')
         if re.search(r"^.*\baccount (number|no\.?):? *([0-9][0-9 -]{4,})", text, re.I | re.M):
             got.recipe.options["account"] = r"\baccount (?:number|no\.?):? *([0-9][0-9 -]{4,})"
-    if got.proof == "none" and not a.unproven:
-        print(f"NOT SAVED  {got.rows} rows read. {got.note}\nThe guess:\n\n{recipebook.to_toml(got.recipe)}\n"
-              "If it looks right, run the same command with --unproven.")
-        return 1
+    if got.proof == "none" and not unproven:
+        raise Refused(f"not learned yet: {got.rows} rows read. {got.note}\nThe guess:\n\n"
+                      f"{recipebook.to_toml(got.recipe)}\nIf it looks right, run `{ME} learn FILE` with --unproven.")
     got.recipe.verified = f"learned from one file of {got.rows} rows; {got.checks} printed balances met"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(recipebook.to_toml(got.recipe), "utf-8")
-    print(f"LEARNED  {name}: {got.rows} rows, {got.checks} printed balances met. Saved in {target}\n"
-          "It holds column headings and no transactions, so it is safe to share: "
-          "https://github.com/CarlFreeAiEngineer/BankStatementGator/blob/main/CONTRIBUTING.md")
+    print(f"LEARNED  {name}: {got.rows} rows, {got.checks} printed balances met. Saved in {target}")
 
 
 def do_peek(a):
@@ -362,13 +385,11 @@ def do_demo(a):
     if folder.exists() and any(folder.iterdir()):
         raise Refused(f"{folder} is not empty")
     rows, files = fake.pile(folder)
-    print(f"Made {len(files)} invented statements in {folder}. They overlap, and between them hold exactly "
-          f"{len(rows)} different transactions.\n\nTry:\n"
-          f'  {ME} --home "{folder}/home" import "{folder}"\n'
-          f'  {ME} --home "{folder}/home" learn "{folder}/{files[0]}" --bank "First Bank of the Swamp" --currency USD\n'
-          f'  {ME} --home "{folder}/home" learn "{folder}/{files[-1]}" --bank "First Bank of the Swamp" --currency USD\n'
-          f'  {ME} --home "{folder}/home" import "{folder}"\n'
-          f'  {ME} --home "{folder}/home" check')
+    start = f'  {ME} --home "{folder}/home"'
+    print(f"Made {len(files)} pretend statements in {folder}. They overlap, and between them hold exactly "
+          f"{len(rows)} different payments.\n\nFeed them to the gator, then look:\n"
+          f'{start} import "{folder}" --bank "First Bank of the Swamp" --currency USD\n'
+          f"{start} check\n{start} report")
 
 
 if __name__ == "__main__":

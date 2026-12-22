@@ -133,7 +133,8 @@ def main():
             cmd = ["sandbox-exec", "-p", SANDBOX, *cmd]
         start = time.time()
         try:
-            r = subprocess.run(cmd, env=env, cwd=work, capture_output=True, encoding="utf-8", timeout=600)
+            r = subprocess.run(cmd, env=env, cwd=work, stdin=subprocess.DEVNULL, capture_output=True,
+                               encoding="utf-8", timeout=600)
         except subprocess.TimeoutExpired:
             return "(took over 10 minutes)", 600, []
         answer, commands = "", []

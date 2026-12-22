@@ -20,9 +20,7 @@ with tempfile.TemporaryDirectory() as tmp:
         return r.stdout
 
     run("demo", pile)
-    run("learn", pile / "statement-jan-to-may.pdf", *bank)
-    run("learn", pile / "export-final-FINAL.csv", *bank)
-    run("import", pile)
+    run("import", pile, *bank)
     out = run("check")
     assert "678 transactions" in out and "no holes" in out, out
     run("guide"), run("recipe-help"), run("formats"), run("report")
