@@ -1,12 +1,14 @@
-# Teach the gator your bank
+# Help it learn your bank
 
-The most useful thing you can give is a recipe for a bank we do not know.
+The best gift is a recipe for a bank we don't know yet.
 
-1. `bsgator learn yourfile.pdf --bank "Your Bank" --currency USD`. If that fails, `bsgator peek yourfile.pdf` and `bsgator recipe-help`.
-2. Import several real statements with it. More months find more surprises.
-3. Look at the recipe in `~/BankStatementGator/recipes/`. It should hold column headings and nothing about you: no name, no account number, no transaction.
-4. Send it as a pull request to `src/bankstatementgator/recipes/`, or paste it into an issue. Set `verified` to something like `"2027-01: 24 monthly statements, all balances met"`.
+1. Type `bsgator learn yourfile.pdf --bank "Your Bank" --currency USD`. If it fails, ask your AI helper to run `bsgator guide` and teach it.
+2. Try it on a few more of your statements. More months find more problems.
+3. Open the recipe. It is in the `recipes` folder inside `BankStatementGator` in your home folder. Make sure there is nothing about you in it: no name, no account number, no payments.
+4. [Open an issue](https://github.com/CarlFreeAiEngineer/BankStatementGator/issues) and paste it in. If you know how to make a pull request, put it in `src/bankstatementgator/recipes/`. Tell us how many statements you tried it on.
 
-**Never send a statement**, not even one with parts blacked out. We do not want it. If a layout has to be discussed, send the output of `bsgator peek`, and read it over first.
+**Never send us a statement**, not even with parts blacked out. If you need to show us a page, send what `bsgator peek` prints. Read it over first.
 
-For code: `uv run pytest -n 4` must pass. Tests use invented money only (`fake.py`). A change to the duplicate rule needs a test that fails without it.
+## For programmers
+
+`uv run pytest -n 4` must pass. Use only pretend money in tests (`fake.py`). If you change how duplicates are found, add a test that fails without your change.

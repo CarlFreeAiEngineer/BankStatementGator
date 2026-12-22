@@ -54,6 +54,8 @@ def main(argv=None):
     c.add_argument("--limit", type=int, default=200)
     c = s.add_parser("subscriptions", help="charges that keep coming back")
     c.add_argument("--json", action="store_true")
+    c = s.add_parser("report", help="money in and out by month, top places, repeating charges")
+    c.add_argument("--year", type=int)
     s.add_parser("rebuild", help="build the database again from the kept statements")
     c = s.add_parser("demo", help="make a folder of invented statements to play with")
     c.add_argument("folder", type=Path)
@@ -271,6 +273,10 @@ def do_subscriptions(a):
     else:
         names = list(subs[0])
         _table(names, [[("yes" if v else "stopped") if k == "active" else v for k, v in s.items()] for s in subs])
+
+
+def do_report(a):
+    print(ask.report(Store(a.home).path, a.year))
 
 
 def do_rebuild(a):

@@ -1,18 +1,20 @@
-# What stays on your computer, exactly
+# Who sees what
 
-**The program.** `bsgator` has no network code. It also blocks itself: at start-up it installs a Python audit hook that refuses every attempt, by it or by a library it uses, to open a connection or start another program (`offline.py`). This is a seat belt, not a jail: compiled code could in theory go around it. For complete certainty, pull the cable. Everything still works. You need the network once, to install.
+**The gator sends nothing.** It has no code for using the internet. It also blocks itself: if any part of it tries to go online, it stops with an error. To be completely sure, unplug your internet. It still works. (You need the internet once, to install it.)
 
-**Your agent.** This is the part to think about. If your AI agent runs in the cloud, everything it reads goes to the cloud.
+**Your AI helper is different.** Many AI helpers run on someone else's computer. Whatever they read goes there. So the gator shows them as little as it can:
 
-| Command | What the agent sees |
+| Command | What your AI helper sees |
 | --- | --- |
-| `import`, `learn`, `check`, `rebuild` | Counts, dates, file names, the account's last four digits |
-| `peek` | The layout, masked |
-| `sql`, `subscriptions`, `doubts` | Your real transactions |
-| Opening the statement itself | Everything. The guide tells agents not to |
+| `import`, `learn`, `check`, `rebuild` | Counts, dates, file names, last 4 digits of the account |
+| `peek` | The shape of the page, with names and numbers hidden |
+| `report`, `sql`, `subscriptions`, `doubts` | Your real payments |
+| Opening the statement file itself | Everything. Our guide tells it not to |
 
-So a cloud agent can do all the filing without seeing your money, as long as it follows the guide. When you ask it where your money goes, the answer passes through it. If you do not want that, use a model that runs on your own computer.
+This means an AI helper can file all your statements without seeing your payments, if it follows the guide. When you ask it a question about your money, it sees the answer. If you don't want that, use an AI that runs on your own computer.
 
-**On disk.** `~/BankStatementGator` holds the database, a copy of each statement (so the database can be rebuilt), your recipes, and a log of what was imported. On macOS and Linux only your user can open the folder. It is not encrypted; use your computer's disk encryption. Account numbers are stored as the last four characters plus a scrambled fingerprint, though the kept statements still contain them.
+**On your computer.** The folder `BankStatementGator` holds your database, a copy of each statement, and a list of what you added. On Mac and Linux, other users of the computer can't open it. The files are not locked with a password, so turn on your computer's disk encryption (FileVault on a Mac, BitLocker on Windows).
 
-**This repository.** No real statement, ever. The tests and the demo invent theirs.
+**In this project.** There are no real statements here. Our tests use pretend money.
+
+For programmers: the block is a Python audit hook in `offline.py`. It stops Python code, including the libraries we use. Compiled code could in theory go around it, which is why unplugging is the full test.

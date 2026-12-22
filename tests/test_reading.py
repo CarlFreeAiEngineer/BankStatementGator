@@ -243,3 +243,17 @@ def test_shipped_recipes_hold_no_private_numbers():
         text = re.sub(r"(verified|merchant_strip).*", "", p.read_text("utf-8"))
         assert not re.search(r"\d{3}", text), f"{p.name}: a long number has no business in a recipe"
         assert len(text) < 3000
+
+
+def test_report_adds_up(pile, tmp_path, quiet, capsys):
+    folder, rows, files = pile
+    run(tmp_path, "learn", files[0], "--bank", BANK, "--currency", "USD")
+    run(tmp_path, "import", *files[:3])
+    capsys.readouterr()
+    assert run(tmp_path, "report", "--year", 2025) == 0
+    out = capsys.readouterr().out
+    march = [r[2] for r in rows if r[0].month == 3]
+    inn, spent = sum(a for a in march if a > 0), -sum(a for a in march if a < 0)
+    assert f"| 2025-03 | {inn / 100:,.2f} | {spent / 100:,.2f} |" in out
+    assert "Swampflix | monthly" in out
+    assert run(tmp_path, "report", "--year", 1999) == 1

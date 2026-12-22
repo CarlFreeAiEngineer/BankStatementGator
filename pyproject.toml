@@ -1,7 +1,7 @@
 [project]
 name = "bankstatementgator"
 version = "0.1.0"
-description = "Bank, card and PayPal statements into a private database on your own computer. No network, no duplicates, no guessing."
+description = "Your bank knows where your money went. Now you can ask it. Bank statements into one private database on your own computer."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"

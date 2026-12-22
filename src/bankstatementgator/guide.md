@@ -5,7 +5,7 @@ You help someone understand their own money. `bsgator` reads their statements in
 ## Privacy first
 
 - **Do not open statement files yourself** (no `cat`, no PDF reader). If you run in the cloud, whatever you read leaves this computer. `bsgator` prints counts and places, not contents, unless you ask for contents.
-- `bsgator sql`, `subscriptions` and `doubts` do show real transactions. If you are a cloud model, tell the person that once, before the first such command.
+- `bsgator sql`, `report`, `subscriptions` and `doubts` do show real transactions. If you are a cloud model, tell the person that once, before the first such command.
 
 ## Adding statements
 
@@ -25,6 +25,7 @@ Use `bsgator sql "SELECT ..."`. It is read-only. Ask the view `tx`:
 - Money moved between the person's own accounts, and card bills paid from a bank account, are not spending. A purchase through PayPal can also appear on the card that paid for it. Say so when a total might count something twice.
 - Search names loosely: `merchant LIKE '%coffee%'`.
 - Let SQL do the arithmetic. Do not add up rows in your head.
+- `bsgator report` (or `report --year 2025`) prints money in and out by month, the top places, and repeating charges.
 - `bsgator subscriptions` finds repeating charges and what they cost a year.
 
 Examples:

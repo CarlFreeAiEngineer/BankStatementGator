@@ -1,120 +1,130 @@
 # BankStatementGator 🐊
 
-## Your bank knows exactly where your money went. It told you in a PDF.
+## Your bank knows where your money went. Now you can ask it.
 
 <img src="images/hero.jpg" alt="A tired man buried in paper bank statements. Across the kitchen table an alligator in an accountant's visor is eating them, and pushes one back: You already fed me that one." width="700">
 
-You would like to ask one simple question: *"How much am I paying for subscriptions?"*
+Your bank tells you where your money went. It tells you in a pile of PDFs. You can't ask a pile of PDFs a question.
 
-Your bank has the answer. It has kept it safe for you, in 12 PDFs, designed by someone who had heard of tables but did not want to spoil it for you. You also have a CSV called `export-final (3).csv`. It covers some of the same months. Nobody knows which.
+So feed the pile to an alligator.
 
-So you could:
+- **Get organized.** All your bank, card and PayPal statements go into one neat database.
+- **Ask questions.** "How much do I spend on takeout?" "What am I still paying for that I forgot about?"
+- **Make reports.** See money in and money out, month by month.
+- **Keep it private.** It all happens on your own computer. The gator sends nothing to anyone.
 
-- **Give an app your bank password.** It was founded last spring and its mascot is a coin with legs.
-- **Upload seven years of statements to an AI.** Now it knows about the ukulele phase.
-- **Type it into a spreadsheet.** See you in March.
+It is free. You do not give anyone your bank password.
 
-Or feed the whole pile to an alligator.
+## How it works
+
+1. Download statements from your bank's website, like you always could.
+2. Give them to the gator. It eats PDF and CSV files (a CSV is a simple spreadsheet file).
+3. Ask your AI helper about your money. Or use the gator's own reports.
 
 ```console
-$ bsgator import ~/Downloads/bank-stuff
-ATE      statement-jan-to-may.pdf: 289 rows, 289 new, 0 already known, every printed balance met
-ATE      statement-may-to-sep.pdf: 294 rows, 227 new, 67 already known, every printed balance met
-ATE      statement-sep-to-dec (1).pdf: 196 rows, 162 new, 34 already known, every printed balance met
-ATE      export-final-FINAL.csv: 244 rows, 0 new, 244 already known, every printed balance met
+$ bsgator import my-statements
+ATE      statement-jan-to-may.pdf: 289 rows, 289 new, 0 already known
+ATE      statement-may-to-sep.pdf: 294 rows, 227 new, 67 already known
+ATE      export-final-FINAL.csv: 244 rows, 113 new, 131 already known
 ```
 
-Out comes one tidy SQLite database, on your computer, with every transaction in it **once**. Then ask your AI agent anything you like.
+"Already known" means two files showed the same payment. The gator only keeps it once.
 
-## Three things it is stubborn about
+## Why trust an alligator?
 
-### 1. It does not phone home. It bit through the phone line.
+### It works with the internet unplugged
 
 <img src="images/unplug.jpg" alt="The alligator smugly holds up an unplugged network cable: Go on. Unplug it. Outside the window a sad cloud presses its face to the glass." width="600">
 
-Once it is installed, pull out the network cable. Everything still works. There is no account, no API key, no "anonymous usage data". The program even refuses its own network calls, in case a library gets ideas.
+You need the internet once, to install it. After that, pull the plug. It still works.
 
-The honest small print: *the gator* sends nothing, but if your AI agent lives in the cloud, whatever the agent reads goes there. So `bsgator` shows it counts and dates while filing, not your transactions. Your questions are another matter: a cloud agent sees the answers it gives you. Want nobody to know about the ukulele? Use a local model. [Exactly who sees what](specs/privacy.md).
+**One thing to know:** many AI helpers, like Claude and ChatGPT, run on someone else's computer. When you ask one about your money, it sees the answer. If you don't want that, use an AI that runs on your own computer, or just use the gator's reports. [Who sees what](specs/privacy.md)
 
-### 2. It never eats the same transaction twice
+### It never counts the same payment twice
 
-Simple, you say: same date, same amount, same shop, so it is a repeat. Congratulations, you have just deleted two of your three coffees.
+You bought three coffees today, all the same price. That is three payments. But if two statements both show the *same* coffee, that is one payment.
 
-Fine, compare the balance too. Now buy a drill, return the drill, and buy the drill again. Same day, same price, *same balance*. One drill has vanished from history.
+People get this wrong. Spreadsheets get this wrong. The gator is very fussy about it. If it can't be sure, it asks you. [How it decides](specs/duplicates.md)
 
-The gator treats every statement as a witness and works out what each one actually saw. We test it on hundreds of invented piles of overlapping statements, cut at random and shuffled. The count must come out exact. When the evidence truly cannot settle it, it does not guess: it asks you. [How the rule works](specs/duplicates.md).
+### It checks its math
 
-### 3. It shows its work, or spits the file out
+Your statement prints your balance. The gator adds up every payment and makes sure it gets the same number. If it is off by one cent, it spits the file out and tells you where the problem is.
 
-A bank statement checks its own homework: the balances have to add up. So the gator adds up every row and compares with every balance the bank printed. One cent off and the file is refused, with the page and line. Files with no balances in them are marked `NOT PROVEN`, because they are.
-
-It notices what is missing, too:
+It also tells you if a statement is missing:
 
 ```console
 $ bsgator check
-First Bank of the Swamp current 2233 (USD): 628 transactions, 2025-01-01 to 2025-12-30
   HOLE: something is missing after 2025-05-31 and by 2025-07-01
 ```
 
-## "It has never heard of my bank"
+Some files don't print a balance. The gator still takes them, but marks them `NOT PROVEN`.
 
-Probably not! It knows seven layouts so far, and there are thousands. But look at stubborn thing number 3. If only the right reading adds up, the gator can simply *guess* until one does:
+## What if it doesn't know my bank?
+
+There are thousands of banks. The gator knows six so far:
+
+- Bank of Ireland
+- PayPal
+- Wise
+- American Express (US)
+- Barclays (US)
+- Capital One 360
+
+**If yours is not here, it can often learn.** Show it one statement:
 
 ```console
 $ bsgator learn statement.pdf --bank "First Bank of the Swamp" --currency USD
 LEARNED  first-bank-of-the-swamp-pdf: 289 rows, 123 printed balances met.
 ```
 
-No AI, no network, a few seconds. We hid our own recipes from it and it worked out all five of the layouts that print balances.
+It tries different ways to read the page until the math works out.
 
-When guessing fails, `bsgator peek` shows your AI agent the layout with the private parts masked (`99 xxx 9999  xxxxxxx xxxxxx  9.99`), so it can write the recipe without seeing a single transaction. A recipe is about 20 lines of column headings. Share yours, and the next customer of your bank has nothing to do. [The plan for learning every bank, including what does not work yet](specs/learning-new-layouts.md).
+If that fails, your AI helper can teach it. The helper sees only the shape of the page. Names and numbers are hidden. Then you can share what it learned, and the next person at your bank has nothing to do. [How learning works](specs/learning-new-layouts.md)
 
-**Known today:** Bank of Ireland (PDF and CSV), PayPal, Wise, American Express US, Barclays US, Capital One 360 (CSV).
+**It can't do these yet:** scanned paper, OFX files, and PDFs with more than one account in them. Credit card PDFs with no column titles need some help from your AI helper.
 
-**Not yet:** scanned paper, OFX files, several accounts in one PDF, and guessing the kind of card statement that has no column headings (for those, write a recipe).
+## Install it
 
-## Install
-
-With [uv](https://docs.astral.sh/uv/), on macOS, Linux or Windows:
+First install [uv](https://docs.astral.sh/uv/getting-started/installation/), a free tool that installs programs like this one. Then type this into a terminal (Mac, Windows or Linux):
 
 ```sh
 uv tool install git+https://github.com/CarlFreeAiEngineer/BankStatementGator
 ```
 
-Try it on invented money first:
+Want to try it with pretend money first?
 
 ```sh
-bsgator demo ./swamp     # makes a messy pile of statements, and says what to type next
+bsgator demo swamp
 ```
 
-## Use it with your AI agent
+That makes some pretend statements and tells you what to type next.
 
-Tell Claude Code, Codex, OpenCode, pi, or whatever you have that can run a command:
+## Use it with an AI helper
 
-> Run `bsgator guide`, then import the statements in ~/Downloads/bank-stuff and tell me what subscriptions I am paying for.
+Use one that can run commands on your computer, such as Claude Code, Codex, OpenCode or pi. Tell it:
 
-The guide teaches it the commands, the database, and some manners (do not open the statements, do not add euros to dollars, do not count a card bill as shopping).
+> Run `bsgator guide`. Then import the statements in my Downloads folder, and tell me what subscriptions I am paying for.
 
-No agent? It is a perfectly good command on its own:
+## Use it by yourself
 
-| Command | What it does |
+| Type this | To do this |
 | --- | --- |
-| `bsgator import FILES...` | Eat statements, or whole folders, in any order |
-| `bsgator check` | What is there, what is missing |
-| `bsgator subscriptions` | What keeps charging you, and what it costs a year |
-| `bsgator sql "SELECT ..."` | Ask anything, read-only |
-| `bsgator learn FILE` | Work out a new bank's layout |
-| `bsgator doubts` | Settle what it could not |
-| `bsgator rebuild` | Make the database again from the kept statements |
+| `bsgator import FOLDER` | Add statements |
+| `bsgator report` | See money in and out, and where it went |
+| `bsgator subscriptions` | See charges that keep coming back |
+| `bsgator check` | See if anything is missing |
+| `bsgator doubts` | Answer the gator's questions |
+| `bsgator learn FILE --bank "NAME" --currency USD` | Teach it a new bank |
+| `bsgator sql "SELECT ..."` | Ask anything, if you know SQL |
 
-Everything lives in `~/BankStatementGator`. It is an ordinary SQLite file. It is yours. Delete the folder and it never happened.
+Your database is in a folder called `BankStatementGator` in your home folder. It is yours. Delete the folder and it is all gone.
 
-## More
+## More to read
 
-- [Teach it your bank](CONTRIBUTING.md)
-- [How recipes work](src/bankstatementgator/recipes.md)
-- [The duplicate rule](specs/duplicates.md)
+- [Help it learn your bank](CONTRIBUTING.md)
 - [Who sees what](specs/privacy.md)
-- [The plan for new layouts](specs/learning-new-layouts.md)
+- [How it avoids counting twice](specs/duplicates.md)
+- [How it learns new banks](specs/learning-new-layouts.md)
+- [How to write a recipe](src/bankstatementgator/recipes.md) (for AI helpers and programmers)
 
-By the maker of [DecisionGator](https://github.com/CarlFreeAiEngineer/DecisionGator), which also has a gator in it, for reasons that seemed good at the time. Apache 2.0.
+From the maker of [DecisionGator](https://github.com/CarlFreeAiEngineer/DecisionGator). Yes, there are two gators now. License: Apache 2.0.

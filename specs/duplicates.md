@@ -1,29 +1,32 @@
-# The duplicate rule
+# How it avoids counting twice
 
-Statements overlap. The yearly PDF, the "last 90 days" export and the one you downloaded twice all show some of the same transactions. Most banks give a transaction no id. So how do you know two rows are the same payment, and not two coffees?
+Statements overlap. A yearly PDF and a "last 90 days" download can both show the same payment. Most banks don't number their payments. So how can you tell one payment shown twice from two payments that look the same?
 
-## What does not work
+## Two easy ways that go wrong
 
-- **Same date, amount and description is a repeat.** You had three coffees. Now you had one.
-- **Add the balance after the row.** Better, and it was our first rule. Then: buy a drill, get a refund, buy the drill again. Both purchases have the same date, amount, and balance. One vanished.
+**"Same day, same price, same shop means it's a repeat."** But you had three coffees. Now it says you had one.
 
-## What does: a statement is a witness
+**"Then check the balance after it, too."** Better. But say you buy a drill, return it, and buy it again. Both times the day, price and balance are the same. One drill disappears. (This was our first rule. We found out.)
 
-Ask what each file actually saw. Each row in a new file is paired with at most one stored row, and a stored row can be used only once per file, so rows within one file are never merged. A pair needs the same account, date and amount. Then the strongest evidence decides:
+## What the gator does
 
-1. **The bank's own id**, when it gives one.
-2. **Two files that meet partway through a day.** The end of one is the start of the other, in one unbroken stretch. Line up the two lists and find the overlap. This is what gets the drill right.
-3. **The balance after the row.**
-4. **Both files show the whole day.** Then they must agree on how many payments of each amount there were. A day strictly inside a file's date range is whole. The first and last days might not be.
-5. **None of the above** (no id, no balance, and a file that may have been cut mid-day). Nobody can know. Keep one, and list it under `bsgator doubts` for a person to settle. The answer is remembered through rebuilds.
+It treats each file as a witness, and asks what that witness really saw.
 
-Every file that showed a transaction is recorded (table `sightings`, with page and line), so you can always see where a row came from.
+Two payments in the *same file* are always two payments. When a new file comes in, each of its payments can match only one payment the gator already has. The account, day and amount must be the same. Then it looks for proof, best proof first:
 
-## How it is tested
+1. **The bank's own payment number**, if there is one.
+2. **Where two files meet.** If one file ends and another starts on the same day, the end of one is the start of the other. The gator lines up the two lists. This is what gets the drill right.
+3. **The balance after the payment.**
+4. **Counting.** If both files show the whole day, they must agree on how many payments there were.
+5. **No proof at all?** It keeps one and asks you. Type `bsgator doubts` to see the list. It remembers your answer.
 
-`tests/test_duplicates.py` invents account histories full of the nasty cases, cuts them into overlapping pieces at random (also mid-day), shuffles them, feeds them in, and counts. With balances, ids, or whole days, the result must be exact with no doubts. With no evidence at all, nothing may be doubled, and anything lost must have raised a doubt.
+It also remembers which file, page and line each payment came from.
 
-## Known limits
+## How we test it
 
-- One payment dated differently in two layouts (the PDF by purchase date, the CSV by booking date) looks like two when there is no balance. `bsgator check` counts such pairs.
-- If a bank inserts or reorders rows in a day after you downloaded half of it, the balances no longer line up and a row may be stored twice. `bsgator check` then reports a hole at that day.
+We invent a bank account full of tricky days. We cut it into overlapping pieces at random, shuffle them, and feed them in. Then we count. We do this hundreds of times. When there is proof to go on, every count must be exactly right. When there is none, it must never count twice, and it must ask about anything it might have missed. See `tests/test_duplicates.py`.
+
+## What can still go wrong
+
+- Two files give the same payment different dates, and print no balance. It looks like two payments. `bsgator check` tells you how many pairs look like this.
+- A bank changes the order of a day's payments after you downloaded half of that day. A payment may be stored twice. `bsgator check` then reports a hole on that day.

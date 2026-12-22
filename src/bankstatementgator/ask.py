@@ -79,3 +79,34 @@ def _rhythm(charges):
                 and sum(low <= g <= high for g in gaps) >= 0.75 * len(gaps):
             return name, per_year, mid
     return None
+
+
+def report(path, year=None):
+    """Money in and out by month, the biggest places it went, and repeating charges, as Markdown."""
+    db = read_only(path)
+    when, args = ("AND substr(date, 1, 4) = ?", (str(year),)) if year else ("", ())
+    out = [f"# Money report{f' for {year}' if year else ''}"]
+    money = lambda c: f"{c / 100:,.2f}"  # noqa: E731
+    for (cur,) in db.execute(f"SELECT DISTINCT currency FROM tx WHERE 1=1 {when} ORDER BY currency", args).fetchall():
+        source = f"FROM transactions t JOIN accounts a ON a.id=t.account_id WHERE a.currency=? {when}"
+        out += ["", f"## {cur}", "", "| Month | In | Out | Left over |", "| --- | ---: | ---: | ---: |"]
+        for month, inn, spent in db.execute(
+                "SELECT substr(date, 1, 7), SUM(MAX(amount_cents, 0)), -SUM(MIN(amount_cents, 0)) "
+                f"{source} GROUP BY 1 ORDER BY 1", (cur, *args)):
+            out.append(f"| {month} | {money(inn)} | {money(spent)} | {money(inn - spent)} |")
+        out += ["", "Where the most money went:", "", "| Who | Times | Total |", "| --- | ---: | ---: |"]
+        for who, times, total in db.execute(
+                f"SELECT COALESCE(payee, merchant), COUNT(*), -SUM(amount_cents) {source} AND amount_cents < 0 "
+                "GROUP BY 1 ORDER BY 3 DESC LIMIT 15", (cur, *args)):
+            out.append(f"| {who.replace('|', '/')} | {times} | {money(total)} |")
+    if len(out) == 1:
+        raise Refused("there are no transactions for that year")
+    subs = [s for s in subscriptions(path) if s["active"]]
+    if subs:
+        out += ["", "## Charges that keep coming back", "", "| Who | How often | Price | Cost per year |",
+                "| --- | --- | ---: | ---: |"]
+        out += [f"| {s['merchant'].replace('|', '/')} | {s['every']} | {s['price']:,.2f} {s['currency']} | "
+                f"{s['per_year']:,.2f} |" for s in subs]
+    out += ["", "Moving money between your own accounts counts here as money out of one and into the other. So does paying "
+            "a card bill."]
+    return "\n".join(out)
