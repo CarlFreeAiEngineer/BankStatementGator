@@ -77,6 +77,14 @@ FROM transactions t JOIN accounts a ON a.id = t.account_id;
 """
 
 
+OPEN: list[sqlite3.Connection] = []  # closed when the command ends; Windows cannot replace an open file
+
+
+def close_all():
+    while OPEN:
+        OPEN.pop().close()
+
+
 def norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
 
@@ -104,9 +112,10 @@ class Store:
             self.home.chmod(0o700)
         new = not self.path.exists()
         db = sqlite3.connect(self.path)
+        OPEN.append(db)
         db.row_factory = sqlite3.Row
         if new:
-            db.executescript(SCHEMA)
+            db.executescript("BEGIN;" + SCHEMA + "COMMIT;")
             if os.name == "posix":
                 self.path.chmod(0o600)
         return db

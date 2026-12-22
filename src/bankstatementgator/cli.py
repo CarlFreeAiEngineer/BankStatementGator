@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import ask, fake, learn, offline, recipebook
 from .model import Refused
-from .store import Store, digest, holes
+from .store import Store, close_all, digest, holes
 
 KINDS = ["current", "savings", "card", "payments"]
 PROOF = {"balance": "every printed balance met", "totals": "opening and closing balance met",
@@ -65,6 +65,8 @@ def main(argv=None):
     except Refused as err:
         print(f"REFUSED  {err}")
         return 1
+    finally:
+        close_all()
 
 
 def _files(paths, home):

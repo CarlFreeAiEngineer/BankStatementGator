@@ -7,6 +7,7 @@ from datetime import date
 from statistics import median
 
 from .model import Refused
+from .store import OPEN
 
 READING = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
 
@@ -15,6 +16,7 @@ def read_only(path):
     if not path.exists():
         raise Refused("there is no database yet; import a statement first")
     db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
+    OPEN.append(db)
     db.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in READING else sqlite3.SQLITE_DENY)
     return db
 
