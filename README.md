@@ -162,6 +162,9 @@ You can run the AI on your own computer too. Then nothing leaves, not even your 
 | --- | --- |
 | `bsgator import FOLDER` | Add statements |
 | `bsgator report` | See money in and out, and where it went |
+| `bsgator categories` | See what you spend on: groceries, takeout, fuel |
+| `bsgator categories takeout` | See one of them, month by month |
+| `bsgator sort "SHOP" --as takeout` | Fix a shop it got wrong |
 | `bsgator balance` | See how much is in each account |
 | `bsgator find coffee` | See how much you spent on something |
 | `bsgator subscriptions` | See charges that keep coming back |
@@ -179,6 +182,7 @@ Your database is in a folder called `BankStatementGator` in your home folder. It
 - [Who sees what](specs/privacy.md)
 - [How it avoids counting twice](specs/duplicates.md)
 - [How it matches your accounts](specs/linked-accounts.md)
+- [How it sorts your spending](specs/categories.md)
 - [How it learns new banks](specs/learning-new-layouts.md)
 - [How to write a recipe](src/bankstatementgator/recipes.md) (for AI helpers and programmers)
 

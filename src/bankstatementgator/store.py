@@ -17,7 +17,7 @@ from collections import defaultdict
 from datetime import date as Date
 from pathlib import Path
 
-from . import links
+from . import categories, links
 from .model import Recipe, Refused, Row, Statement
 
 SCHEMA = """
@@ -79,6 +79,10 @@ CREATE TABLE IF NOT EXISTS links (  -- your own money moving between your own ac
     in_id INTEGER UNIQUE REFERENCES transactions(id),
     kind TEXT NOT NULL              -- card bill, top-up, own transfer, exchange
 );
+CREATE TABLE IF NOT EXISTS categories ( -- worked out from the shop's name; see categories.py
+    transaction_id INTEGER PRIMARY KEY REFERENCES transactions(id),
+    category TEXT NOT NULL
+);
 DROP VIEW IF EXISTS tx;
 CREATE VIEW tx AS                   -- the one to ask questions of
 SELECT t.id, t.date, substr(t.date, 1, 7) AS month, a.bank, a.kind AS account_kind, a.label AS account,
@@ -87,8 +91,10 @@ SELECT t.id, t.date, substr(t.date, 1, 7) AS month, a.bank, a.kind AS account_ki
        CASE WHEN t.amount_cents > 0 THEN t.amount_cents / 100.0 END AS money_in, a.currency,
        t.balance_cents / 100.0 AS balance, t.kind, t.text, l.kind AS link,
        CASE WHEN t.amount_cents < 0 AND l.kind IS NULL THEN -t.amount_cents / 100.0 END AS spent,
-       CASE WHEN t.amount_cents > 0 AND l.kind IS NULL THEN t.amount_cents / 100.0 END AS earned
+       CASE WHEN t.amount_cents > 0 AND l.kind IS NULL THEN t.amount_cents / 100.0 END AS earned,
+       CASE WHEN l.kind IS NULL THEN COALESCE(c.category, 'unsorted') END AS category
 FROM transactions t JOIN accounts a ON a.id = t.account_id
+LEFT JOIN categories c ON c.transaction_id = t.id
 LEFT JOIN links l ON l.rowid = COALESCE((SELECT rowid FROM links WHERE out_id = t.id), (SELECT rowid FROM links WHERE in_id = t.id));
 """
 # Added later, so older databases get it when they are next opened for writing.
@@ -107,6 +113,14 @@ OPEN: list[sqlite3.Connection] = []  # closed when the command ends; Windows can
 def close_all():
     while OPEN:
         OPEN.pop().close()
+
+
+def stale(db, home: Path) -> bool:
+    return not complete(db) or db.execute("PRAGMA user_version").fetchone()[0] != categories.version(home)
+
+
+def complete(db) -> bool:
+    return db.execute("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('links', 'categories')").fetchone()[0] == 2
 
 
 def norm(text: str) -> str:
@@ -142,12 +156,18 @@ class Store:
             db.executescript("BEGIN;" + SCHEMA + LINKS + "COMMIT;")
             if os.name == "posix":
                 self.path.chmod(0o600)
-        elif not db.execute("SELECT 1 FROM sqlite_master WHERE name='links'").fetchone():
-            db.executescript("BEGIN;" + LINKS + "COMMIT;")  # a database from before there were links
-            links.relink(db)
+        elif stale(db, self.home):  # from before there were links or categories, or a rule has changed since
+            if not complete(db):
+                db.executescript("BEGIN;" + LINKS + "COMMIT;")
+            self.settle(db)
             db.commit()
         db.execute(STATED)
         return db
+
+    def settle(self, db):
+        """Work out again what follows from the transactions -> (links, how many are not sure)."""
+        categories.sort_all(db, self.home)
+        return links.relink(db)
 
     def log(self) -> dict:
         """What was imported and what you decided: enough, with the kept
@@ -337,7 +357,7 @@ class Store:
         else:
             log.setdefault("same", []).append([d["sha256"], d["row_no"]])
         db.execute("DELETE FROM doubts WHERE id=?", (doubt_id,))
-        links.relink(db)
+        self.settle(db)
         db.commit()
         self.save_log(log)
 

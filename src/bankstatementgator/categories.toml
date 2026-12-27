@@ -1,0 +1,106 @@
+# What kind of spending a shop is. Words are matched at the start of a word in the shop's name, without
+# capitals, apostrophes or signs. Words of up to 4 letters must be the whole word. The longest match wins,
+# so "uber eats" beats "uber". Your own rules (bsgator sort) always win over these.
+# Add shops that many people know. Leave out words that also mean something else.
+
+[categories]
+groceries = ["grocer", "supermarket", "food store", "farmers market", "greengrocer", "butcher", "fishmonger", "bakery",
+  "tesco", "tesco stores", "aldi", "lidl", "dunnes", "supervalu", "centra", "spar", "eurospar", "mace", "londis", "daybreak", "sainsbury", "asda",
+  "morrisons", "waitrose", "ocado", "co op", "iceland foods", "marks spencer", "m s simply", "marks and spencer", "walmart", "wal mart", "wm supercenter",
+  "costco", "kroger", "safeway", "albertsons", "publix", "wegmans", "whole foods", "wholefds", "trader joe", "h e b", "heb", "meijer",
+  "food lion", "giant food", "stop shop", "winn dixie", "sprouts", "instacart", "amazon fresh", "harris teeter", "ralphs", "fresh thyme",
+  "carrefour", "mercadona", "auchan", "rewe", "edeka", "albert heijn", "asia market", "polonez", "mr price", "dealz", "iga", "loblaws", "woolworths", "coles"]
+takeout = ["romayos", "zaytoon", "wayback burger", "macari", "borza", "takeaway", "take away", "takeout", "just eat", "justeat", "deliveroo", "uber eats", "ubereats", "uber eat", "doordash", "dd doordash", "grubhub",
+  "postmates", "seamless", "foodhub", "flipdish", "pizza", "dominos", "papa johns", "little caesars", "four star", "apache pizza", "mcdonald",
+  "burger king", "kfc", "supermacs", "eddie rocket", "five guys", "wendys", "taco bell", "chipotle", "subway", "chick fil a", "popeyes",
+  "arbys", "sonic drive", "dairy queen", "in n out", "jack in the box", "panda express", "shake shack", "kebab", "chipper", "fish chips", "fried chicken",
+  "burger", "burrito", "boojum", "zambrero", "tolteca", "camile", "abrakebabra", "greggs", "nandos", "wolt", "glovo", "wingstop", "jimmy johns", "jersey mikes"]
+restaurants = ["restaurant", "ristorante", "bistro", "brasserie", "trattoria", "pizzeria", "osteria", "taqueria", "cantina", "diner", "grill", "steakhouse", "sushi", "ramen",
+  "noodle", "tapas", "eatery", "kitchen", "dining", "carvery", "wagamama", "milano", "pizza express", "tgi fridays", "applebees", "olive garden",
+  "chilis", "outback", "cheesecake factory", "ihop", "dennys", "cracker barrel", "panera", "waffle house", "buffet", "dim sum", "bbq", "opentable"]
+coffee = ["coffee", "cafe", "caffe", "espresso", "starbucks", "costa", "insomnia", "dunkin", "butlers", "caffe nero", "nero", "pret a manger",
+  "tim hortons", "peets", "dutch bros", "tea room", "tearoom", "roasters", "barista", "donut", "doughnut", "krispy kreme", "creamery", "gelato", "ice cream"]
+bars = ["pub", "bar", "tavern", "brewery", "brewing", "brewpub", "taproom", "winery", "nightclub", "wetherspoon", "off licence", "off license", "obriens wine", "liquor",
+  "total wine", "wine shop", "cocktail", "public house", "inn"]
+fuel = ["fuel", "petrol", "gas station", "service station", "filling station", "circle k", "applegreen", "maxol", "texaco", "topaz", "emo", "esso", "shell oil", "shell", "bp",
+  "exxon", "mobil", "chevron", "sunoco", "valero", "marathon petro", "speedway", "wawa", "sheetz", "quiktrip", "qt", "racetrac", "7 eleven", "phillips", "conoco",
+  "loves travel", "pilot", "flying j", "supercharger", "electrify america", "chargepoint", "ecars", "ev charging", "go car wash", "car wash"]
+transport = ["taxis", "northlink", "eurolink", "westlink", "nta", "fast track", "taxi", "cab", "uber", "uber trip", "lyft", "bolt", "freenow", "free now", "mytaxi", "leap", "leap card", "irish rail", "iarnrod", "luas", "dublin bus", "bus eireann", "go ahead",
+  "transport for ireland", "tfi", "tfl", "trainline", "amtrak", "metro", "mta", "bart", "clipper", "septa", "wmata", "transit", "railway", "aircoach", "dublin express", "greyhound", "flixbus",
+  "parking", "car park", "parkmobile", "parkingtag", "paybyphone", "apcoa", "q park", "qpark", "eflow", "e flow", "toll", "easytrip", "ezpass", "e zpass", "e z pass", "fastrak", "sunpass", "lime ride", "bleeper", "gocar", "zipcar", "yuko"]
+car = ["auto parts", "autozone", "o reilly auto", "advance auto", "halfords", "tyre", "tire", "tires", "motor tax", "nct", "mechanic", "garage", "jiffy lube", "motor factors", "car service", "dmv", "aa ireland"]
+travel = ["wizz", "vueling", "norwegian air", "iberia", "tap air", "hotel", "hostel", "motel", "resort", "airbnb", "booking com", "bookingcom", "expedia", "hotels com", "agoda", "vrbo", "marriott", "hilton", "hyatt", "ihg",
+  "holiday inn", "premier inn", "travelodge", "maldron", "clayton", "airline", "airlines", "airways", "ryanair", "aer lingus", "aerlingus", "delta air", "united air", "american air", "southwest air", "jetblue",
+  "british airways", "easyjet", "lufthansa", "klm", "emirates", "airport", "duty free", "hertz", "avis", "enterprise rent", "europcar", "sixt", "car rental", "rent a car", "irish ferries", "stena", "trip com", "tripadvisor", "bed breakfast", "guesthouse"]
+shopping = ["amznmktplace", "amznmkt", "amazon", "amzn", "amz", "ebay", "etsy", "aliexpress", "temu", "shein", "target", "best buy", "argos", "littlewoods", "department store", "macys", "nordstrom", "kohls", "tj maxx", "tk maxx", "marshalls", "ross store",
+  "penneys", "primark", "zara", "h m", "gap", "old navy", "uniqlo", "asos", "zalando", "next retail", "river island", "arnotts", "brown thomas", "debenhams", "nike", "adidas", "skechers", "foot locker", "shoe", "clothing", "clothes", "boutique", "jewel",
+  "decathlon", "lifestyle sports", "elverys", "sports direct", "apple store", "currys", "harvey norman", "did electrical", "power city", "maplin", "newegg", "b h photo", "flying tiger", "tiger", "dollar general", "dollar tree", "family dollar", "euro giant",
+  "eurogiant", "charity shop", "oxfam", "enable ireland", "st vincent", "vincents", "goodwill", "thrift", "claires", "accessorize", "smyths", "toys", "lego", "michaels", "hobby", "art hobby", "gift", "souvenir", "vistaprint", "paypal ebay"]
+home = ["hardware", "home depot", "lowes", "ace hardware", "menards", "woodies", "b q", "homebase", "ikea", "wayfair", "homestore", "home store", "furniture", "furnish", "jysk", "dfs", "bed bath", "garden cent", "plumb", "electrician", "carpet", "paint", "screwfix", "laundry", "launderette", "dry clean", "drycleaner", "cleaners", "storage"]
+housing = ["rent", "mortgage", "landlord", "lettings", "letting agent", "property management", "management co", "apartment", "hoa", "airtricity home"]
+utilities = ["sseairtricity", "electric", "electricity", "electric ireland", "airtricity", "sse airtricity", "bord gais", "energia", "bord na", "esb", "prepaypower", "prepay power", "panda power", "yuno", "flogas", "calor", "water utility", "irish water", "water bill", "waste", "bins", "panda waste", "greyhound recycling", "greyhound household", "citybin", "thorntons",
+  "con edison", "coned", "pg e", "duke energy", "dominion energy", "national grid", "british gas", "edf energy", "octopus energy", "utility", "utilities", "energy", "heating oil"]
+"phone and internet" = ["3ireland", "vodafone", "three ireland", "three", "3 topup", "eir", "eircom", "tesco mobile", "tescomobile", "virgin media", "sky ireland", "sky digital", "sky subscription", "gomo", "48 months", "lycamobile", "lyca", "id mobile", "o2", "ee", "bt group", "att", "at t", "verizon", "t mobile", "tmobile", "comcast", "xfinity",
+  "spectrum", "cox comm", "mint mobile", "google fi", "google voice", "broadband", "internet service", "mobile", "topup", "top up", "telecom", "skype", "pure telecom", "digiweb", "imagine"]
+streaming = ["netflix", "spotify", "disney", "disney plus", "hulu", "hbo", "youtube", "youtube premium", "youtubepremium", "prime video", "amazon prime", "amzn prime", "amazon digital", "apple music", "apple tv", "paramount", "peacock", "crunchyroll", "audible", "now tv", "nowtv", "tidal", "deezer", "twitch", "patreon", "sling tv", "roku", "kindle"]
+software = ["dreamhost", "contabo", "ovh", "apple com", "apple services", "openai", "chatgpt", "anthropic", "claude ai", "claude", "microsoft", "msft", "adobe", "google", "google one", "google storage", "google cloud", "google workspace", "apple com bill", "itunes", "dropbox", "github", "gitlab", "digitalocean", "linode", "aws", "amazon web", "cloudflare", "godaddy", "namecheap", "hetzner", "heroku", "vercel", "netlify", "zoom us", "zoom", "slack", "notion", "canva", "figma",
+  "jetbrains", "nordvpn", "expressvpn", "proton", "1password", "lastpass", "bitwarden", "evernote", "huggingface", "hugging face", "runpod", "elevenlabs", "midjourney", "openrouter", "replicate", "cursor", "perplexity", "web hosting", "hosting", "domain", "mcafee", "norton", "colab", "suno", "vast ai", "lambda labs", "squarespace", "wordpress", "twilio", "mailchimp", "xai"]
+games = ["steam", "steamgames", "steampowered", "playstation", "sony playstation", "nintendo", "xbox", "epic games", "roblox", "blizzard", "gamestop", "game", "riot games", "ea sports", "twitchinteractive"]
+fun = ["racecourse", "cinema", "cineworld", "odeon", "omniplex", "movies", "imc", "vue", "amc", "regal cinema", "fandango", "theatre", "theater", "ticketmaster", "eventbrite", "stubhub", "concert", "museum", "gallery", "zoo", "bowling", "theme park", "tayto park", "emerald park", "aquarium", "golf", "arcade", "meetup", "festival", "dance", "dancing", "ballroom", "salsa", "swing", "ticket", "karaoke", "escape room", "lotto", "lottery", "paddy power", "betting", "casino"]
+books = ["book", "books", "bookshop", "bookstore", "easons", "eason", "waterstones", "barnes noble", "hodges figgis", "chapters", "newspaper", "irish times", "new york times", "nytimes", "nyt", "independent ie", "washington post", "economist", "newsagent", "stationery", "medium com", "substack"]
+fitness = ["leisure", "leisur", "fitnes", "gym", "fitness", "flyefit", "ben dunne", "westwood", "planet fit", "la fitness", "equinox", "crossfit", "peloton", "yoga", "pilates", "leisure centre", "swimming", "strava", "ymca"]
+health = ["lloydspharm", "pharma", "zava", "holland bar", "hopsack", "pharmacy", "pharmacies", "chemist", "boots", "lloyds pharm", "hickeys", "mccabes", "mccauley", "allcare", "cvs", "walgreens", "rite aid", "drug", "doctor", "medical", "clinic", "dental", "dentist", "orthodont", "hospital", "physio", "optician", "optical", "optomet", "specsavers", "vision express", "vhi", "laya", "irish life health", "health", "gp", "surgery", "therapy", "counsell", "holland barrett", "vitamin", "quest diag", "labcorp", "iherb"]
+beauty = ["barber", "hair", "salon", "nails", "beauty", "spa", "sephora", "ulta", "cosmetic", "grafton barber", "supercuts", "great clips", "massage", "tattoo"]
+insurance = ["insurance", "assurance", "aviva", "allianz", "axa", "zurich", "fbd", "123 ie", "liberty insurance", "geico", "progressive ins", "state farm", "allstate", "usaa", "irish life", "royal london", "life assurance", "metlife", "lemonade"]
+education = ["school", "college", "university", "tuition", "creche", "childcare", "montessori", "daycare", "udemy", "coursera", "duolingo", "udacity", "skillshare", "exam", "academy", "masterclass"]
+pets = ["pet", "pets", "vet", "veterinary", "petco", "petsmart", "petmania", "maxi zoo", "petstop", "chewy", "zooplus", "kennel"]
+charity = ["charity", "donation", "donate", "gofundme", "trocaire", "concern", "red cross", "unicef", "goal", "simon community", "focus ireland", "salvation army", "church", "parish", "wikimedia", "wikipedia", "kickstarter"]
+post = ["postscan mail", "mailbox", "an post", "anpost", "post office", "usps", "ups", "ups store", "fedex", "dhl", "dpd", "parcel", "royal mail", "fastway", "stamps com", "courier"]
+taxes = ["revenue comm", "revenue", "irs", "usataxpymt", "tax", "council", "county council", "citizenship", "passport", "department of", "dept of", "tv licence", "visa application", "embassy", "immigration", "turbotax", "h r block", "taxact", "court"]
+"bank fees" = ["neposchg", "neclschg", "euposchg", "euclschg", "interest charge", "interest", "late fee", "annual fee", "annual membership", "membership fee", "foreign transaction", "maintaining acc", "maintaining account", "account fee", "fee", "fees", "stamp duty", "gov stamp", "govt stamp", "overdraft", "bank charge", "service charge", "unpaid charge", "non euro", "surcharge", "commission", "quarterly fee"]
+snacks = ["vending", "vend", "nayax", "nya", "vendi", "canteen", "confection", "chocolate", "candy", "sweet shop"]
+transfers = ["transferwise", "wise", "revolut", "sepa", "365 online", "transfer", "zelle", "venmo", "cash app", "western union", "remitly", "moneygram", "standing order", "wire"]
+cash = ["atmd", "atm", "cash withdrawal", "cash machine", "withdrawal", "cash advance"]
+
+# When the name says nothing, the bank's own label may.
+[labels]
+groceries = ["groceries"]
+restaurants = ["restaurant", "dining"]
+bars = ["bar"]
+transport = ["taxis", "parking", "rail", "tolls", "transportation"]
+fuel = ["fuel", "gas"]
+travel = ["travel", "lodging", "airline"]
+shopping = ["merchandise", "internet purchase", "general retail", "shopping"]
+health = ["health", "pharmac"]
+fun = ["entertainment"]
+"phone and internet" = ["communications", "telecom"]
+"bank fees" = ["fees", "fee"]
+cash = ["atm", "cash"]
+
+# Bigger words people use.
+[groups]
+"eating out" = ["takeout", "restaurants", "coffee", "bars"]
+food = ["groceries", "takeout", "restaurants", "coffee", "bars", "snacks"]
+bills = ["housing", "utilities", "phone and internet", "insurance", "streaming", "software"]
+entertainment = ["streaming", "games", "fun", "books"]
+
+[also]
+takeaway = "takeout"
+"take away" = "takeout"
+delivery = "takeout"
+"fast food" = "takeout"
+restaurant = "restaurants"
+cafes = "coffee"
+pubs = "bars"
+drinks = "bars"
+gas = "fuel"
+petrol = "fuel"
+taxis = "transport"
+transportation = "transport"
+clothes = "shopping"
+phone = "phone and internet"
+internet = "phone and internet"
+rent = "housing"
+gym = "fitness"
+fees = "bank fees"
+subscriptions = "streaming"

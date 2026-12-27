@@ -8,7 +8,7 @@
 | --- | --- |
 | `import`, `learn`, `check`, `links`, `share`, `rebuild` | Counts, dates, file names, last 4 digits of the account |
 | `peek` | The shape of the page, with names and numbers hidden |
-| `report`, `find`, `balance`, `sql`, `subscriptions`, `doubts` | Your real payments |
+| `report`, `categories`, `find`, `balance`, `sql`, `subscriptions`, `doubts` | Your real payments |
 | Opening the statement file itself | Everything. Our guide tells it not to |
 
 This means an AI helper can file all your statements without seeing your payments, if it follows the guide. When you ask it a question about your money, it sees the answer. If you don't want that, use an AI that runs on your own computer.

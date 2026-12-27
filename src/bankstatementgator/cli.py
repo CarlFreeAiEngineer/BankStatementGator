@@ -9,7 +9,7 @@ import sys
 from importlib import resources
 from pathlib import Path
 
-from . import ask, fake, learn, links, offline, read_ofx, recipebook
+from . import ask, categories, fake, learn, links, offline, read_ofx, recipebook
 from .model import Recipe, Refused
 from .store import Store, close_all, digest, holes
 
@@ -81,6 +81,13 @@ def main(argv=None):
     c.add_argument("--from", dest="start", metavar="YYYY-MM-DD")
     c.add_argument("--to", dest="end", metavar="YYYY-MM-DD")
     c.add_argument("--list", action="store_true", help="show each payment too")
+    c = s.add_parser("categories", help="what you spend on: groceries, takeout, ... or one of them, month by month")
+    c.add_argument("name", nargs="*", help='one category ("takeout") or a group ("eating out", "food", "bills")')
+    c.add_argument("--from", dest="start", metavar="YYYY-MM-DD")
+    c.add_argument("--to", dest="end", metavar="YYYY-MM-DD")
+    c = s.add_parser("sort", help="say what kind of shop something is, for all its payments")
+    c.add_argument("words", nargs="+", help="the shop's name, or the start of it")
+    c.add_argument("--as", dest="category", required=True, metavar="CATEGORY", help="groceries, takeout, or a new one of your own")
     c = s.add_parser("balance", help="how much is in each account")
     c.add_argument("--on", metavar="YYYY-MM-DD", help="at the end of this day (default: the newest day known)")
     c = s.add_parser("subscriptions", help="charges that keep coming back")
@@ -190,7 +197,7 @@ def do_import(a):
             bad += 1
             print(f"REFUSED  {path.name}: {err}")
     if db:
-        n, unsure = links.relink(db)
+        n, unsure = store.settle(db)
         db.commit()
         if n:
             print(f"LINKED   {n} moves between your own accounts, so they do not count as spending; see `{ME} links`"
@@ -411,6 +418,22 @@ def do_find(a):
     print("\n".join(lines))
 
 
+def do_categories(a):
+    print("\n".join(ask.categories(Store(a.home).path, " ".join(a.name), a.start, a.end)))
+
+
+def do_sort(a):
+    store, words = Store(a.home), " ".join(a.words)
+    known = [r[0] for r in ask.read_only(store.path).execute("SELECT DISTINCT category FROM categories")]
+    is_new = " ".join(a.category.lower().split()) not in known
+    category = categories.teach(a.home, words, a.category)
+    n = ask.read_only(store.path).execute("SELECT COUNT(*) FROM tx WHERE category=? AND (merchant LIKE ? OR text LIKE ?)",
+                                          (category, f"%{words}%", f"%{words}%")).fetchone()[0]
+    print(f'SORTED   "{words}" is {category} from now on. {n} payments with that name are there now.'
+          + ("" if n else " Is the name spelled as `find` shows it?")
+          + (f" ({category} is a new category.)" if is_new and category not in categories.built_in()[0]["categories"] else ""))
+
+
 def do_subscriptions(a):
     subs = ask.subscriptions(Store(a.home).path)
     if a.json:
@@ -456,7 +479,7 @@ def do_rebuild(a):
     for id_, sha, n in db.execute("SELECT d.id, i.sha256, d.row_no FROM doubts d JOIN imports i ON i.id=d.import_id").fetchall():
         if (sha, n) in same:
             db.execute("DELETE FROM doubts WHERE id=?", (id_,))
-    links.relink(db)
+    fresh.settle(db)
     db.commit()
     count = db.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
     db.close()
