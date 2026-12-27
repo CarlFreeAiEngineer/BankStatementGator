@@ -6,13 +6,13 @@
 
 **The problem:** You have bank statements. Card statements. PayPal statements. Some are PDFs, some are spreadsheets, and one is called `export-final-FINAL.csv`. Every payment you ever made is in there somewhere. So where did the money go? No idea. You have all the paperwork and none of the answers.
 
-**The solution:** Feed the pile to an alligator. It eats every statement, puts every payment into one neat database, and never counts the same one twice. Then you ask, and it tells you:
+**The solution:** Feed the pile to an alligator. It eats the PDFs and the spreadsheets, puts every payment into one neat database, and never counts the same one twice. Then you ask, and it tells you:
 
 - "How much do I spend on takeout?" (Sit down first.)
 - "What am I still paying for that I forgot about?"
 - "How much came in and went out, month by month?"
 
-It all happens on your own computer. The gator sends nothing to anyone. What you spend on takeout stays between you and the alligator.
+It all happens on your own computer. The gator sends nothing to anyone. It knows what you spend on takeout, and it will not say a word.
 
 It is free. You do not give anyone your bank password.
 
