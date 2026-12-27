@@ -11,7 +11,7 @@ dependencies = ["pdfplumber>=0.11"]
 bsgator = "bankstatementgator.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/CarlFreeAiEngineer/BankStatementGator"
+Homepage = "https://github.com/freeideas/BankStatementGator"
 
 [dependency-groups]
 dev = [

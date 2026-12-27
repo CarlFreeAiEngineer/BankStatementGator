@@ -91,7 +91,7 @@ It is one file. There is nothing else to install. Open a terminal and paste the 
 **Mac** (M1 or newer):
 
 ```sh
-curl -L -o bsgator https://github.com/CarlFreeAiEngineer/BankStatementGator/releases/latest/download/bsgator-mac-arm64
+curl -L -o bsgator https://github.com/freeideas/BankStatementGator/releases/latest/download/bsgator-mac-arm64
 chmod +x bsgator
 ./bsgator demo swamp
 ```
@@ -99,14 +99,14 @@ chmod +x bsgator
 **Windows** (in PowerShell):
 
 ```powershell
-curl.exe -L -o bsgator.exe https://github.com/CarlFreeAiEngineer/BankStatementGator/releases/latest/download/bsgator-windows-x64.exe
+curl.exe -L -o bsgator.exe https://github.com/freeideas/BankStatementGator/releases/latest/download/bsgator-windows-x64.exe
 .\bsgator.exe demo swamp
 ```
 
 **Linux:**
 
 ```sh
-curl -L -o bsgator https://github.com/CarlFreeAiEngineer/BankStatementGator/releases/latest/download/bsgator-linux-x64
+curl -L -o bsgator https://github.com/freeideas/BankStatementGator/releases/latest/download/bsgator-linux-x64
 chmod +x bsgator
 ./bsgator demo swamp
 ```
@@ -122,12 +122,12 @@ On this page we write `bsgator`. If you downloaded it this way, type `./bsgator`
 If you have Python 3.11 or newer, copy this project and run it. The first run sets itself up.
 
 ```sh
-git clone https://github.com/CarlFreeAiEngineer/BankStatementGator
+git clone https://github.com/freeideas/BankStatementGator
 cd BankStatementGator
 python3 bsgator.py demo swamp
 ```
 
-If you use uv: `uv tool install git+https://github.com/CarlFreeAiEngineer/BankStatementGator`
+If you use uv: `uv tool install git+https://github.com/freeideas/BankStatementGator`
 
 ## Use it with an AI helper
 
