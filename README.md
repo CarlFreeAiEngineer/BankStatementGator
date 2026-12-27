@@ -1,17 +1,18 @@
 # BankStatementGator 🐊
 
-## Your bank knows where your money went. Now you can ask it.
+## You are buried in statements. You still don't know where your money went.
 
 <img src="images/hero.jpg" alt="A tired man buried in paper bank statements. Across the kitchen table an alligator in an accountant's visor is eating them, and pushes one back: You already fed me that one." width="700">
 
-Your bank tells you where your money went. It tells you in a pile of PDFs. You can't ask a pile of PDFs a question.
+**The problem:** You have bank statements. Card statements. PayPal statements. Some are PDFs, some are spreadsheets, and one is called `export-final-FINAL.csv`. Every payment you ever made is in there somewhere. So where did the money go? No idea. You have all the paperwork and none of the answers.
 
-So feed the pile to an alligator.
+**The solution:** Feed the pile to an alligator. It eats every statement, puts every payment into one neat database, and never counts the same one twice. Then you ask, and it tells you:
 
-- **Get organized.** All your bank, card and PayPal statements go into one neat database.
-- **Ask questions.** "How much do I spend on takeout?" "What am I still paying for that I forgot about?"
-- **Make reports.** See money in and money out, month by month.
-- **Keep it private.** It all happens on your own computer. The gator sends nothing to anyone.
+- "How much do I spend on takeout?" (Sit down first.)
+- "What am I still paying for that I forgot about?"
+- "How much came in and went out, month by month?"
+
+It all happens on your own computer. The gator sends nothing to anyone. What you spend on takeout stays between you and the alligator.
 
 It is free. You do not give anyone your bank password.
 
