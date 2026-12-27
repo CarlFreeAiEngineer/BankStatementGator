@@ -1,0 +1,7 @@
+bank = "Barclays US"
+format = "ofx"
+verified = "2026-12: two real years, the same 302 payments as the bank's CSV, dates and amounts"
+
+[ofx]
+org = "Barclays QA"      # its own name for itself, really
+fid = "4348"

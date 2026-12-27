@@ -29,7 +29,9 @@ Banks make these for money programs like Quicken, and they are all built the sam
 - **Plus and minus signs.** If every purchase in a file is marked as money coming in, the gator refuses the file.
 - **Investment accounts**: only the money you put in and took out. Trades, dividends and fees are left out.
 
-So far this is tested with pretend files only. Done when files from three real banks have been compared with their PDF statements.
+- **Dates.** A bank may use the day you paid in one kind of download and the day it was booked in another. The gator uses the day you paid if the file gives it. If a file still shows known payments a few days off, the gator refuses it, because they would count twice.
+
+Compared so far with the same bank's CSV, payment by payment: American Express and Barclays US. Both know their bank without asking.
 
 ## If a bank changes its statements
 

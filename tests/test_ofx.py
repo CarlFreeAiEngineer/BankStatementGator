@@ -204,3 +204,31 @@ def test_older_database_still_opens(tmp_path, capsys):
     assert run(home, "import", f) == 0
     run(home, "balance")
     assert "as the bank gave it" in capsys.readouterr().out
+
+
+def test_the_day_you_paid_beats_the_day_it_was_booked(tmp_path):
+    f = by_hand(tmp_path, "<DTUSER>20250301120000\n<TRNAMT>-1.00\n<NAME>X")
+    assert read_ofx.read(f, ANY)[0].rows[0].date == "2025-03-01"
+
+
+def test_a_memo_with_the_cardholder_in_it_is_dropped(tmp_path):
+    r = read_ofx.read(by_hand(tmp_path, "<TRNAMT>-1.00\n<NAME>POND SHOP\n<MEMO>A HERON-12345-POND SHOP"), ANY)[0].rows[0]
+    assert (r.text, r.name) == ("POND SHOP", "POND SHOP")
+
+
+@pytest.mark.parametrize("ofx_first", [False, True])
+def test_the_same_payments_dated_differently_are_refused_not_doubled(tmp_path, capsys, ofx_first):
+    from datetime import timedelta
+    fake.write_csv(tmp_path / "a.csv", LEDGER)
+    fake.write_ofx(tmp_path / "b.ofx", [("CHECKING", "00112233", [(i, (r[0] + timedelta(2), *r[1:])) for i, r in ROWS])])
+    imports = [("a.csv", "--currency", "USD"), ("b.ofx",)][::-1 if ofx_first else 1]
+    results = [run(tmp_path / "h", "import", tmp_path / f, "--bank", BANK, *more) for f, *more in imports]
+    assert results == [0, 1] and "counted twice" in capsys.readouterr().out
+    assert count(tmp_path / "h", capsys) == len(ROWS)
+
+
+def test_a_bank_with_two_numbers(tmp_path):
+    f = tmp_path / "a.ofx"
+    fake.write_ofx(f, [("CARD", "1", ROWS[:3])])
+    known = lambda fid: read_ofx.matches(f, Recipe("x", "B", "", "", "ofx", {"org": "SWAMP1", "fid": fid}))  # noqa: E731
+    assert known(["8", "9"]) and known("9") and not known(["8"])

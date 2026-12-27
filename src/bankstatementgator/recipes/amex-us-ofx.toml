@@ -1,0 +1,7 @@
+bank = "American Express"
+format = "ofx"
+verified = "2026-12: one real year, the same 83 payments as the bank's CSV, dates and amounts"
+
+[ofx]
+org = "AMEX"
+fid = ["3101", "3106"]   # Quicken, QuickBooks

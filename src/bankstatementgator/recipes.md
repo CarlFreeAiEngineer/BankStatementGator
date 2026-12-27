@@ -51,7 +51,7 @@ format = "ofx"
 
 [ofx]
 org = "SWAMP1"              # ORG and FID as the file has them, or bank_id if it has neither
-fid = "9"
+fid = "9"                   # or a list, if the bank has several
 # flip = true               # only if all its plus and minus signs are the wrong way round
 ```
 

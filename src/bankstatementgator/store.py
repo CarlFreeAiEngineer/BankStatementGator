@@ -14,6 +14,7 @@ import re
 import shutil
 import sqlite3
 from collections import defaultdict
+from datetime import date as Date
 from pathlib import Path
 
 from . import links
@@ -238,6 +239,7 @@ class Store:
         found, doubts = match(stored, self._witnesses(db, acct),
                               rows, recipe.name, whole, forced,
                               {d: self._day_order(db, acct, d) for d in {first, last}}, trust)
+        self._refuse_shifted(db, acct, rows, found, recipe.name)
         imp = db.execute(
             "INSERT INTO imports (sha256, account_id, file, recipe, proof, first_date, last_date, whole_days, rows_seen)"
             " VALUES (?,?,?,?,?,?,?,?,?)",
@@ -259,6 +261,32 @@ class Store:
         db.execute("UPDATE imports SET rows_new=? WHERE id=?", (new, imp))
         return {"account": acct, "rows": len(rows), "new": new, "doubts": len(doubts),
                 "first": first, "last": last, "proof": st.proof}
+
+    def _refuse_shifted(self, db, acct, rows, found, recipe):
+        """Two kinds of download can date the same payments differently (the day you paid, the day it was
+        booked). Then hardly any row matches, and storing the file would count everything twice."""
+        used, near, new = set(found.values()), 0, 0
+        others = db.execute("SELECT DISTINCT t.id, t.date, t.amount_cents FROM transactions t JOIN sightings s ON s.transaction_id=t.id"
+                            " JOIN imports i ON i.id=s.import_id WHERE t.account_id=? AND t.id NOT IN (SELECT x.transaction_id"
+                            " FROM sightings x JOIN imports j ON j.id=x.import_id WHERE j.recipe=?) ORDER BY t.date", (acct, recipe)).fetchall()
+        if not others:
+            return
+        by_amount = defaultdict(list)
+        for t in others:
+            by_amount[t["amount_cents"]].append((t["id"], Date.fromisoformat(t["date"])))
+        first, last = others[0]["date"], others[-1]["date"]
+        for n, r in enumerate(rows):
+            if n in found or not first <= r.date <= last:
+                continue
+            new += 1
+            day = Date.fromisoformat(r.date)
+            twin = next((i for i, d in by_amount[r.amount] if i not in used and 0 < abs((d - day).days) <= 4), None)
+            if twin:
+                used.add(twin)
+                near += 1
+        if near >= 5 and near * 2 > new:
+            raise Refused(f"it dates the same payments differently from the files you already gave me for this account ({near} of them "
+                          "are a few days apart), so they would be counted twice. Stay with one kind of download for this account")
 
     def _insert(self, db, acct, r: Row, recipe: Recipe):
         return db.execute(

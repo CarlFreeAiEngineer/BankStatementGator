@@ -240,7 +240,7 @@ def test_scan_is_named_as_a_scan(tmp_path):
 def test_shipped_recipes_hold_no_private_numbers():
     from importlib import resources
     for p in resources.files("bankstatementgator").joinpath("recipes").iterdir():
-        text = re.sub(r"(verified|merchant_strip).*", "", p.read_text("utf-8"))
+        text = re.sub(r"(verified|merchant_strip|fid).*", "", p.read_text("utf-8"))
         assert not re.search(r"\d{3}", text), f"{p.name}: a long number has no business in a recipe"
         assert len(text) < 3000
 

@@ -97,7 +97,9 @@ def identity(path: Path) -> dict:
 
 
 def matches(path: Path, recipe: Recipe) -> bool:
-    return {k: recipe.options[k] for k in IDS if k in recipe.options} == identity(path)
+    said, known = identity(path), {k: recipe.options[k] for k in IDS if k in recipe.options}
+    # fid may be a list: Amex has one for Quicken and another for QuickBooks.
+    return set(said) == set(known) and all(said[k] in (v if isinstance(v, list) else [v]) for k, v in known.items())
 
 
 def _date(text, where):
@@ -128,11 +130,15 @@ def _row(t: Group, currency, flip) -> Row:
         raise Refused(f"{where}: this amount is in another currency than the account")
     amount = _money(t.get("TRNAMT"), where)
     name, memo = t.get("NAME") or t.one("PAYEE").get("NAME"), t.get("MEMO")
-    if name and memo and memo.lower().startswith(name.lower()):
-        name = memo  # the name was cut at 32 letters and the memo has all of it
+    if name and memo and name.lower() in memo.lower():
+        if memo.lower().startswith(name.lower()):
+            name = memo  # the name was cut at 32 letters and the memo has all of it
+        memo = None  # else it only adds the cardholder's name and number, as Amex does
     kind = (t.get("TRNTYPE") or "").upper() or None
     name = name or memo or " ".join(x for x in (kind, t.get("CHECKNUM")) if x) or "(no description)"
-    return Row(_date(t.get("DTPOSTED"), where), name if not memo or memo.lower() in name.lower() else f"{name} {memo}",
+    # The day you paid, if given, not the day the bank booked it: that is what a CSV or PDF of the same account shows.
+    day = t.get("DTUSER") if re.match(r"[12]\d{7}", t.get("DTUSER") or "") else t.get("DTPOSTED")
+    return Row(_date(day, where), name if not memo or memo.lower() in name.lower() else f"{name} {memo}",
                -amount if flip else amount, ref=t.get("FITID"), kind=kind, name=name, where=where)
 
 
