@@ -14,7 +14,7 @@ You could give the whole pile to ChatGPT. But you don't want to tell ChatGPT whe
 - "What am I still paying for that I forgot about?"
 - "How much came in and went out, month by month?"
 
-It all happens on your own computer. The gator sends nothing to anyone. It knows what you spend on takeout, and on ChatGPT, and it will not say a word. Want to ask in plain English and still tell nobody? [Use an AI that runs on your own computer too](local-ai/README.md).
+The gator knows what you spend on takeout, and on ChatGPT, and it won't say a word to anyone except you. It keeps all your data exclusively on your local device. Want to ask in plain English and still tell nobody? [Use an AI that runs on your own computer too](local-ai/README.md).
 
 It is free. You do not give anyone your bank password.
 
