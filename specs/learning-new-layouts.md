@@ -27,7 +27,7 @@ Banks make these for money programs like Quicken, and they are all built the sam
 - **It asks for the bank's name once.** The file may call its bank "B1". Give the name you use for that bank's other files, or the gator will think it is a second bank and count things twice. A file that names no bank needs `--bank` every time.
 - **There is no math to check.** These files give one balance at most, and it is often today's balance, not the one that goes with the last payment. So the gator shows it in `bsgator balance` as "as the bank gave it", and does not use it as proof. It cannot notice missing payments from these files alone.
 - **Plus and minus signs.** If every purchase in a file is marked as money coming in, the gator refuses the file.
-- **Investment accounts** are refused for now.
+- **Investment accounts**: only the money you put in and took out. Trades, dividends and fees are left out.
 
 So far this is tested with pretend files only. Done when files from three real banks have been compared with their PDF statements.
 

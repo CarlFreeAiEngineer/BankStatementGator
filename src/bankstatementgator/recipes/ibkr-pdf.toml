@@ -1,0 +1,11 @@
+# Like ibkr-csv: only the money you put in and took out. Not trades or dividends.
+bank = "Interactive Brokers"
+kind = "broker"
+currency = "EUR"         # each table names its own
+format = "pdf"
+verified = "2026-12: two real files, every deposit and withdrawal total in their cash reports met"
+
+[pdf]
+layout = "ibkr"
+detect = ["Interactive Brokers", "Activity Statement", "Cash Report"]
+whole_days = true

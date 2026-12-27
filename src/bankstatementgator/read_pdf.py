@@ -11,6 +11,7 @@ from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
 
+from . import read_ibkr
 from .model import Recipe, Refused, Row, Statement, cents
 
 AMOUNT = re.compile(
@@ -79,6 +80,8 @@ def matches(path: Path, recipe: Recipe) -> bool:
     o = recipe.options
     if not all(re.search(p, text, re.I) for p in o.get("detect", [])):
         return False
+    if "layout" in o:
+        return True
     if "row" in o:
         return re.search(o["row"], text, re.M) is not None
     return any(locate(line, o["columns"]) for page in pages(path) for line in page)
@@ -111,6 +114,8 @@ def _search(pattern, text):
 
 def read(path: Path, recipe: Recipe) -> list[Statement]:
     o = recipe.options
+    if "layout" in o:
+        return read_ibkr.read(path, recipe, pages(path))
     dec = o.get("decimal", ".")
     text = full_text(path)
     formats = [o["date_format"]] if isinstance(o["date_format"], str) else o["date_format"]

@@ -16,7 +16,9 @@ SUFFIXES = (".ofx", ".qfx", ".qbo")
 # Tags that hold other tags. Everything else holds a value, closed or not.
 GROUPS = {"OFX", "SIGNONMSGSRSV1", "SONRS", "FI", "STATUS", "BANKMSGSRSV1", "STMTTRNRS", "STMTRS", "BANKACCTFROM",
           "CREDITCARDMSGSRSV1", "CCSTMTTRNRS", "CCSTMTRS", "CCACCTFROM", "BANKTRANLIST", "STMTTRN", "PAYEE", "CURRENCY",
-          "ORIGCURRENCY", "BANKACCTTO", "CCACCTTO", "LEDGERBAL", "AVAILBAL", "BALLIST", "BAL"}
+          "ORIGCURRENCY", "BANKACCTTO", "CCACCTTO", "LEDGERBAL", "AVAILBAL", "BALLIST", "BAL",
+          "INVSTMTMSGSRSV1", "INVSTMTTRNRS", "INVSTMTRS", "INVACCTFROM", "INVTRANLIST", "INVBANKTRAN"}
+EARNED = {"DIV", "INT", "FEE", "SRVCHG"}
 TAG = re.compile(r"<(/?)([A-Za-z][\w.]*)\s*/?>")
 KINDS = {"CHECKING": "current", "SAVINGS": "savings", "MONEYMRKT": "savings", "CD": "savings", "CREDITLINE": "card"}
 SPENT = {"DEBIT", "POS", "CHECK", "FEE", "SRVCHG"}
@@ -58,7 +60,7 @@ def tree(path: Path) -> Group:
     names = [(m[1], m[2].upper()) for m in tags]
     if ("", "OFX") not in names:
         raise Refused("this is not an OFX file")
-    for tag in ("OFX", "STMTTRN", "STMTRS", "CCSTMTRS"):
+    for tag in ("OFX", "STMTTRN", "STMTRS", "CCSTMTRS", "INVSTMTRS"):
         if names.count(("", tag)) != names.count(("/", tag)):
             raise Refused("the file is cut short or damaged; download it again")
     root = Group()
@@ -136,17 +138,17 @@ def _row(t: Group, currency, flip) -> Row:
 
 def read(path: Path, recipe: Recipe) -> list[Statement]:
     root, flip, out = tree(path), bool(recipe.options.get("flip")), []
-    if re.search(r"<INVSTMTRS\s*>", _text(path), re.I):
-        raise Refused("it holds an investment account, which the gator cannot read yet")
-    for tag in ("STMTRS", "CCSTMTRS"):
+    for tag in ("STMTRS", "CCSTMTRS", "INVSTMTRS"):
         for s in root.all(tag):
-            card = tag == "CCSTMTRS"
-            acct = s.one("CCACCTFROM" if card else "BANKACCTFROM")
+            card, broker = tag == "CCSTMTRS", tag == "INVSTMTRS"
+            acct = s.one("CCACCTFROM" if card else "INVACCTFROM" if broker else "BANKACCTFROM")
             number = re.sub(r"^[xX*]+(?=\d)", "", acct.get("ACCTID") or "")
             currency = (s.get("CURDEF") or recipe.currency).upper()
             if not re.fullmatch("[A-Z]{3}", currency):
                 raise Refused("the file does not say which currency it is in")
             rows = [_row(t, currency, flip) for t in s.all("STMTTRN")]
+            if broker:  # only money put in and taken out; trades are not even in these rows
+                rows = [r for r in rows if r.kind not in EARNED]
             spent = [r for r in rows if r.kind in SPENT and r.amount]
             if spent and all(r.amount > 0 for r in spent):
                 raise Refused("every purchase in it is marked as money coming in, so its plus and minus signs cannot be "
@@ -155,7 +157,7 @@ def read(path: Path, recipe: Recipe) -> list[Statement]:
                 rows.reverse()
             rows.sort(key=lambda r: r.date)
             st = Statement(rows, currency, number or None, proof="direct",
-                           kind=recipe.kind or ("card" if card else KINDS.get((acct.get("ACCTTYPE") or "").upper(), "current")))
+                           kind=recipe.kind or ("card" if card else "broker" if broker else KINDS.get((acct.get("ACCTTYPE") or "").upper(), "current")))
             ledger = s.one("LEDGERBAL")
             if ledger.get("BALAMT") and ledger.get("DTASOF"):
                 where = "the balance at the end"

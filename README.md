@@ -99,7 +99,7 @@ Then please share what it learned, so the next person at your bank has nothing t
 $ bsgator import download.qfx --bank "First Bank of the Swamp"
 ```
 
-**It can't do these yet:** scanned paper, investment accounts, and PDFs with more than one account in them. Credit card PDFs with no column titles need some help from your AI helper.
+**It can't do these yet:** scanned paper, and PDFs with more than one account in them. Credit card PDFs with no column titles need some help from your AI helper.
 
 ## Get it
 

@@ -79,6 +79,8 @@ An amount belongs to the last heading that starts left of the amount's right edg
 - `heading_every_page = false`: the headings are printed on the first page only.
 - No year in the dates: `period_end = 'to (\d\d \w+ \d{4})'` and `period_end_format = "%d %B %Y"`.
 
+`layout = "ibkr"` replaces the columns for one odd PDF, the Interactive Brokers activity statement. See `ibkr-pdf`.
+
 ## PDF without headings (most US cards)
 
 ```toml

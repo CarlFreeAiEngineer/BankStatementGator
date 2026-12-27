@@ -15,7 +15,7 @@ from .store import Store, close_all, digest, holes
 
 ISSUES = "https://github.com/CarlFreeAiEngineer/BankStatementGator/issues/new?template=new-bank.md"
 KINDS = ["current", "savings", "card", "payments", "broker"]
-PROOF = {"balance": "every printed balance met", "totals": "opening and closing balance met",
+PROOF = {"balance": "every printed balance met", "totals": "the totals it prints are met",
          "partly": "balances met, but the last rows have none after them", "none": "NOT PROVEN: no balances in this file",
          "direct": "the bank's own data, with no running balance to prove nothing is missing"}
 

@@ -158,7 +158,7 @@ def test_bad_files_are_refused_without_quoting_them(tmp_path, capsys):
     whole = tmp_path / "whole.ofx"
     fake.write_ofx(whole, [("CHECKING", "00112233", ROWS)])
     text = whole.read_text()
-    bad = {"cut short": text[:len(text) // 2], "not an OFX": "<html>MUDBANK</html>", "investment": text.replace("</OFX>", "<INVSTMTRS></INVSTMTRS></OFX>"),
+    bad = {"cut short": text[:len(text) // 2], "not an OFX": "<html>MUDBANK</html>",
            "plus and minus": text.replace("<TRNAMT>-", "<TRNAMT>"), "no proper date": text.replace("<DTPOSTED>2025", "<DTPOSTED>20xx", 1),
            "no proper amount": text.replace("<TRNAMT>-", "<TRNAMT>-x", 1), "no bank or card": "<OFX></OFX>"}
     for n, (why, content) in enumerate(bad.items()):

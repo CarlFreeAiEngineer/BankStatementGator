@@ -16,7 +16,7 @@ TOP = {"bank", "kind", "currency", "format", "verified", "merchant_strip"}
 CSV_KEYS = {"date", "date_format", "text", "amount", "out", "in", "direction", "flip", "balance", "ref", "kind",
             "payee", "currency", "account", "decimal", "drop_newest_day", "fee", "only", "section", "pending", "whole_days", "sort_dates"}
 PDF_KEYS = {"detect", "account", "date_format", "columns", "row", "stop", "skip", "wrapped_text", "decimal",
-            "heading_every_page", "period_end", "period_end_format", "opening", "closing", "flip", "whole_days"}
+            "heading_every_page", "period_end", "period_end_format", "opening", "closing", "flip", "whole_days", "layout"}
 OFX_KEYS = {*read_ofx.IDS, "flip"}
 KEYS = {"csv": CSV_KEYS, "pdf": PDF_KEYS, "ofx": OFX_KEYS}
 
@@ -37,9 +37,11 @@ def parse(text: str, name: str, origin: str) -> Recipe:
     o = d.get(fmt, {})
     unknown = (set(d) - TOP - {fmt}) | (set(o) - KEYS[fmt])
     missing = ({"bank"} if fmt == "ofx" else {"bank", "kind", "currency"}) - set(d)
-    missing |= {"csv": {"date", "date_format", "text"}, "pdf": {"date_format"}, "ofx": set()}[fmt] - set(o)
-    if fmt == "pdf" and not ("row" in o) ^ ("columns" in o):
-        missing.add("exactly one of columns / row")
+    missing |= {"csv": {"date", "date_format", "text"}, "pdf": set() if "layout" in o else {"date_format"}, "ofx": set()}[fmt] - set(o)
+    if fmt == "pdf" and sum(k in o for k in ("row", "columns", "layout")) != 1:
+        missing.add("exactly one of columns / row / layout")
+    if o.get("layout", "ibkr") != "ibkr":
+        raise Refused(f"recipe {name}: the only special layout is ibkr")
     if fmt == "csv" and not ("amount" in o or {"out", "in"} <= set(o)):
         missing.add("amount, or out and in")
     if unknown or missing:

@@ -12,3 +12,4 @@ date_format = "%Y-%m-%d"
 text = ["Description"]
 amount = "Amount"
 currency = "Currency"
+whole_days = true
