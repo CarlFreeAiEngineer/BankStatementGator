@@ -23,14 +23,14 @@ For one shop, person or name, use `bsgator find NAME`, with `--from 2025-04-01 -
 
 For anything else use `bsgator sql "SELECT ..."`. It is read-only. Ask the view `tx`:
 
-`id, date (YYYY-MM-DD), month (YYYY-MM), bank, account_kind, account, merchant, money_out, money_in, currency, balance, kind, text`
+`id, date (YYYY-MM-DD), month (YYYY-MM), bank, account_kind, account, merchant, money_out, money_in, currency, balance, kind, text, link, spent, earned`
 
-- `money_out` and `money_in` are plain positive numbers. Each row has one of them, and the other is empty. Spending is `SUM(money_out)`. (There is also `amount`, which is negative for money out.)
+- `money_out` and `money_in` are plain positive numbers. Each row has one of them, and the other is empty. **Spending is `SUM(spent)` and income is `SUM(earned)`.** They leave out money moved between the person's own accounts and card bills paid from a bank (`link` says which kind). `money_out` and `money_in` include those. (There is also `amount`, which is negative for money out.)
 - Never add different currencies together. Group by `currency`.
-- Money moved between the person's own accounts, and card bills paid from a bank account, are not spending. A purchase through PayPal can also appear on the card that paid for it. Say so when a total might count something twice.
+- If a card's or bank's statement is missing, its payments can't be matched. `bsgator links` says what is missing. Tell the person when it affects your answer.
 - Search names loosely: `merchant LIKE '%coffee%'`.
 - **Never add up or count rows yourself.** You will get it wrong. Use `find`, or `SUM` and `COUNT` in SQL, or copy the "Added up" line under the results.
-- One payment is one row. For the biggest single payment use `ORDER BY money_out DESC LIMIT 1`, not `SUM`.
+- One payment is one row. For the biggest single payment use `ORDER BY spent DESC LIMIT 1`, not `SUM`.
 - Whenever you use `SUM` or `COUNT` beside another column, add `GROUP BY` that column. Without it the answer is wrong and there is no warning.
 - If the question names no year, do not add one. The dates that exist are listed at the end of this guide.
 - Refunds are `money_in`.
@@ -40,7 +40,7 @@ For anything else use `bsgator sql "SELECT ..."`. It is read-only. Ask the view 
 Examples:
 
 ```sql
-SELECT month, currency, ROUND(SUM(money_out), 2) AS spent FROM tx GROUP BY month, currency ORDER BY month;
-SELECT merchant, currency, COUNT(money_out) AS times, ROUND(SUM(money_out), 2) AS spent FROM tx GROUP BY merchant, currency ORDER BY spent DESC LIMIT 10;
+SELECT month, currency, ROUND(SUM(spent), 2) AS spent FROM tx GROUP BY month, currency ORDER BY month;
+SELECT merchant, currency, COUNT(spent) AS times, ROUND(SUM(spent), 2) AS total FROM tx GROUP BY merchant, currency ORDER BY total DESC LIMIT 10;
 SELECT date, merchant, money_out, currency FROM tx WHERE merchant LIKE '%cinema%' ORDER BY date;
 ```

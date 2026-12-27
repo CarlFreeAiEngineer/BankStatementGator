@@ -17,7 +17,7 @@ Dates use Python's codes: `%d` day, `%m` month number, `%b` Jan, `%B` January, `
 
 ```toml
 bank = "First Bank of the Swamp"
-kind = "current"            # current, savings, card, payments
+kind = "current"            # current, savings, card, payments, broker
 currency = "USD"
 format = "csv"              # or "pdf"
 merchant_strip = ['^POS\s+'] # optional: card noise to drop from merchant names
@@ -39,7 +39,7 @@ amount = "Amount"                                             # signed; money ou
 # out = "Debit" + in = "Credit"                               # two columns
 ```
 
-Optional: `ref` (the bank's own transaction id, which settles duplicates), `payee`, `kind`, `currency`, `account` (columns), `decimal = ","`, `whole_days = true` (the site exports by date range, so a file never holds part of a day), `drop_newest_day = true` (the newest day holds payments still in progress), `sort_dates = true` (rows come in no order).
+Optional: `ref` (the bank's own transaction id, which settles duplicates), `payee`, `kind`, `currency`, `account` (columns), `decimal = ","`, `whole_days = true` (the site exports by date range, so a file never holds part of a day), `drop_newest_day = true` (the newest day holds payments still in progress), `pending = 'PATTERN'` (the same, but only when a description that day fits the pattern), `fee = "Fee"` (a column taken off on top of the amount; it becomes its own row), `only = { column = "State", is = "COMPLETED" }` (skip other rows), `section = "NAME"` (one table out of a file that holds many, as brokers send), `sort_dates = true` (rows come in no order).
 
 ## OFX, QFX, QBO
 

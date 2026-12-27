@@ -1,0 +1,14 @@
+# The activity statement holds many tables. This reads one: money you put in and took out. Not trades or dividends.
+bank = "Interactive Brokers"
+kind = "broker"
+currency = "EUR"         # each row names its own
+format = "csv"
+verified = "2026-12: one real file, rows compared by hand"
+
+[csv]
+section = "Deposits & Withdrawals"
+date = "Settle Date"
+date_format = "%Y-%m-%d"
+text = ["Description"]
+amount = "Amount"
+currency = "Currency"

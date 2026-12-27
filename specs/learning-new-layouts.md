@@ -18,7 +18,7 @@ If guessing fails, `bsgator peek FILE` shows the shape of the page. Letters beco
 
 ## Step 3: Share it (works now)
 
-Send us the recipe, and nobody else at your bank has to do this again. [How to send it](../CONTRIBUTING.md). A recipe can't run anything on your computer. A bad one can only be wrong, and the math catches that.
+`bsgator share NAME` checks the recipe for anything private and prints it with its results. Send us that, and nobody else at your bank has to do this again. [How to send it](../CONTRIBUTING.md). A recipe can't run anything on your computer. A bad one can only be wrong, and the math catches that.
 
 ## OFX, QFX and QBO files need no learning (works now)
 

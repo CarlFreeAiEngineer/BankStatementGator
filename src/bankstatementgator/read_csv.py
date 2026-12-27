@@ -2,6 +2,7 @@
 
 import csv
 import io
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -25,11 +26,37 @@ def table(path: Path, delimiter: str | None = None):
 
 def needed(o: dict) -> set[str]:
     cols = {o["date"], *o["text"]}
-    cols |= {o[k] for k in ("amount", "out", "in", "balance", "ref", "kind", "currency", "account") if o.get(k)}
+    cols |= {o[k] for k in ("amount", "out", "in", "balance", "ref", "kind", "currency", "account", "fee") if o.get(k)}
     cols |= set(payees(o))
     if o.get("direction"):
         cols.add(o["direction"]["column"])
+    if o.get("only"):
+        cols.add(o["only"]["column"])
     return cols
+
+
+def section(rows, o):
+    """Some brokers put many tables in one file: table name, "Header" or "Data", then the cells."""
+    if not o.get("section"):
+        return rows
+    return [r[2:] if len(r) > 2 and r[0].strip() == o["section"] and r[1].strip() in ("Header", "Data") else [] for r in rows]
+
+
+def mend(cells, names, o):
+    """A bank that forgets to quote a comma in a description makes the row too long. Put the words back together."""
+    extra = len(cells) - len(names)
+    if extra <= 0 or len(o["text"]) != 1:
+        return cells
+    if not any(c.strip() for c in cells[len(names):]):  # perhaps only spare commas at the end
+        try:
+            for k in ("amount", "out", "in", "balance"):
+                if o.get(k) and cells[names.index(o[k])].strip():
+                    cents(cells[names.index(o[k])], o.get("decimal", "."))
+            return cells
+        except ValueError:
+            pass
+    i = names.index(o["text"][0])
+    return [*cells[:i], ",".join(cells[i:i + extra + 1]), *cells[i + extra + 1:]]
 
 
 def payees(o) -> list[str]:
@@ -39,20 +66,20 @@ def payees(o) -> list[str]:
 
 def find_header(rows, o):
     want = needed(o)
-    for i, cells in enumerate(rows[:40]):
+    for i, cells in enumerate(rows if o.get("section") else rows[:40]):
         if want <= {c.strip() for c in cells}:
             return i
     return None
 
 
 def matches(path: Path, recipe: Recipe) -> bool:
-    return find_header(table(path)[1], recipe.options) is not None
+    return find_header(section(table(path)[1], recipe.options), recipe.options) is not None
 
 
 def read(path: Path, recipe: Recipe) -> list[Statement]:
     o = recipe.options
     dec = o.get("decimal", ".")
-    rows = table(path)[1]
+    rows = section(table(path)[1], o)
     top = find_header(rows, o)
     if top is None:
         raise Refused("the column headings are not the ones this recipe knows")
@@ -61,7 +88,7 @@ def read(path: Path, recipe: Recipe) -> list[Statement]:
     for n, cells in enumerate(rows[top + 1:], top + 2):
         if not any(c.strip() for c in cells):
             continue
-        r = dict(zip(names, (c.strip() for c in cells)))
+        r = dict(zip(names, (c.strip() for c in mend(cells, names, o))))
         where = f"row {n}"
 
         def get(key):
@@ -76,6 +103,10 @@ def read(path: Path, recipe: Recipe) -> list[Statement]:
 
         if get("date") is None and money("balance") is None and (not o.get("amount") or get("amount") is None):
             continue  # a footer line
+        if o.get("only") and r.get(o["only"]["column"]) != o["only"]["is"]:
+            continue
+        if o.get("section") and (cells == rows[top] or get("date") is None):
+            continue  # the heading again, or a total
         try:
             date = datetime.strptime(get("date") or "", o["date_format"]).date().isoformat()
         except ValueError:
@@ -98,9 +129,12 @@ def read(path: Path, recipe: Recipe) -> list[Statement]:
             amount = -amount
         text = next((" ".join(r[c].split()) for c in o["text"] if r.get(c)), "")
         ref = get("ref")
-        groups.setdefault((get("account"), get("currency") or recipe.currency), []).append(Row(
-            date, text, amount, money("balance"), ref.strip("'") if ref else None, get("kind"),
-            next((r[c] for c in payees(o) if r.get(c)), None), where))
+        fee = abs(money("fee") or 0)
+        group = groups.setdefault((get("account"), get("currency") or recipe.currency), [])
+        group.append(Row(date, text, amount, None if fee else money("balance"), ref.strip("'") if ref else None, get("kind"),
+                         next((r[c] for c in payees(o) if r.get(c)), None), where))
+        if fee:  # its own row, so the payment still equals what arrived elsewhere, and the fee counts as spending
+            group.append(Row(date, f"Fee: {text}", -fee, money("balance"), None, "FEE", None, where))
 
     return [_statement(rs, cur, acct, o) for (acct, cur), rs in groups.items()]
 
@@ -124,8 +158,9 @@ def _statement(rows, currency, account, o):
         except Refused as err:
             first_error = first_error or err
             continue
-        if o.get("drop_newest_day"):
-            newest = max(r.date for r in st.rows)
+        newest = max(r.date for r in st.rows)
+        waiting = o.get("pending") and any(re.search(o["pending"], r.text) for r in st.rows if r.date == newest)
+        if o.get("drop_newest_day") or waiting:
             st.rows = [r for r in st.rows if r.date != newest]
         return st
     raise first_error or Refused("the rows are in no order that makes sense")

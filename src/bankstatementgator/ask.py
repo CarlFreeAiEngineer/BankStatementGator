@@ -7,7 +7,7 @@ from datetime import date
 from statistics import median
 
 from .model import Refused
-from .store import OPEN, holes
+from .store import OPEN, Store, holes
 
 READING = {sqlite3.SQLITE_SELECT, sqlite3.SQLITE_READ, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE}
 
@@ -17,6 +17,11 @@ def read_only(path):
         raise Refused("there is no database yet; import a statement first")
     db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True)
     OPEN.append(db)
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE name='links'").fetchone():
+        db.close()
+        OPEN.remove(db)
+        Store(path.parent).open()
+        return read_only(path)
     db.set_authorizer(lambda action, *_: sqlite3.SQLITE_OK if action in READING else sqlite3.SQLITE_DENY)
     return db
 
@@ -50,14 +55,18 @@ def find(path, words, start, end):
     """Every transaction whose name holds these words, with counts and totals per currency."""
     db = read_only(path)
     like = f"%{words.strip()}%"
-    rows = db.execute("SELECT date, merchant, amount, currency, bank, text FROM tx WHERE (merchant LIKE ? OR text LIKE ?)"
+    rows = db.execute("SELECT date, merchant, amount, currency, bank, text, link FROM tx WHERE (merchant LIKE ? OR text LIKE ?)"
                       " AND date >= ? AND date <= ? ORDER BY date, id", (like, like, start or "", end or "9999")).fetchall()
     lines = []
     for cur in sorted({r[3] for r in rows}):
-        out = [round(r[2] * 100) for r in rows if r[3] == cur and r[2] < 0]
-        inn = [round(r[2] * 100) for r in rows if r[3] == cur and r[2] >= 0]
+        real = [r for r in rows if r[3] == cur and not r[6]]
+        out = [round(r[2] * 100) for r in real if r[2] < 0]
+        inn = [round(r[2] * 100) for r in real if r[2] >= 0]
         lines.append(f"{cur}: paid out {len(out)} times, total {-sum(out) / 100:.2f}. "
                      f"Got back or received {len(inn)} times, total {sum(inn) / 100:.2f}.")
+    moved = sum(1 for r in rows if r[6])
+    if moved:
+        lines.append(f"Not counted: {moved} that only moved money between your own accounts.")
     return rows, lines
 
 
@@ -95,11 +104,12 @@ def subscriptions(path):
     db = read_only(path)
     groups = defaultdict(list)
     latest = defaultdict(str)
-    for acct, d, m, cents, cur in db.execute(
-            "SELECT t.account_id, t.date, COALESCE(t.payee, t.merchant), t.amount_cents, a.currency "
+    moved = {r[0] for r in db.execute("SELECT out_id FROM links WHERE out_id IS NOT NULL")}
+    for tid, acct, d, m, cents, cur in db.execute(
+            "SELECT t.id, t.account_id, t.date, COALESCE(t.payee, t.merchant), t.amount_cents, a.currency "
             "FROM transactions t JOIN accounts a ON a.id=t.account_id ORDER BY t.date"):
         latest[acct] = max(latest[acct], d)
-        if cents < 0:
+        if cents < 0 and tid not in moved:
             groups[acct, re.sub(r"\W+", " ", m.lower()).strip(), cur].append((date.fromisoformat(d), -cents, m))
     out = []
     for (acct, _, cur), charges in groups.items():
@@ -142,7 +152,9 @@ def report(path, year=None):
     out = [f"# Money report{f' for {year}' if year else ''}"]
     money = lambda c: f"{c / 100:,.2f}"  # noqa: E731
     for (cur,) in db.execute(f"SELECT DISTINCT currency FROM tx WHERE 1=1 {when} ORDER BY currency", args).fetchall():
-        source = f"FROM transactions t JOIN accounts a ON a.id=t.account_id WHERE a.currency=? {when}"
+        source = (f"FROM transactions t JOIN accounts a ON a.id=t.account_id WHERE a.currency=? {when} "
+                  "AND t.id NOT IN (SELECT out_id FROM links WHERE out_id IS NOT NULL UNION "
+                  "SELECT in_id FROM links WHERE in_id IS NOT NULL)")
         out += ["", f"## {cur}", "", "| Month | In | Out | Left over |", "| --- | ---: | ---: | ---: |"]
         for month, inn, spent in db.execute(
                 "SELECT substr(date, 1, 7), SUM(MAX(amount_cents, 0)), -SUM(MIN(amount_cents, 0)) "
@@ -161,6 +173,6 @@ def report(path, year=None):
                 "| --- | --- | ---: | ---: |"]
         out += [f"| {s['merchant'].replace('|', '/')} | {s['every']} | {s['price']:,.2f} {s['currency']} | "
                 f"{s['per_year']:,.2f} |" for s in subs]
-    out += ["", "Moving money between your own accounts counts here as money out of one and into the other. So does paying "
-            "a card bill."]
+    out += ["", "Moving money between your own accounts and paying card bills are left out, as far as both sides could be "
+            "matched. `bsgator links` shows what was matched and what is missing."]
     return "\n".join(out)

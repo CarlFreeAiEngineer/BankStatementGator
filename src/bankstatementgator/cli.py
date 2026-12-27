@@ -9,11 +9,12 @@ import sys
 from importlib import resources
 from pathlib import Path
 
-from . import ask, fake, learn, offline, read_ofx, recipebook
+from . import ask, fake, learn, links, offline, read_ofx, recipebook
 from .model import Recipe, Refused
 from .store import Store, close_all, digest, holes
 
-KINDS = ["current", "savings", "card", "payments"]
+ISSUES = "https://github.com/CarlFreeAiEngineer/BankStatementGator/issues/new?template=new-bank.md"
+KINDS = ["current", "savings", "card", "payments", "broker"]
 PROOF = {"balance": "every printed balance met", "totals": "opening and closing balance met",
          "partly": "balances met, but the last rows have none after them", "none": "NOT PROVEN: no balances in this file",
          "direct": "the bank's own data, with no running balance to prove nothing is missing"}
@@ -63,7 +64,10 @@ def main(argv=None):
     c = s.add_parser("peek", help="show a file's layout with everything private masked")
     c.add_argument("path", type=Path)
     s.add_parser("formats", help="list the layouts it knows")
+    c = s.add_parser("share", help="get a bank you taught it ready to give to others (sends nothing)")
+    c.add_argument("name", help="the recipe, as `formats` lists it")
     s.add_parser("recipe-help", help="how to write a recipe by hand")
+    s.add_parser("links", help="your own money moving between your own accounts, and which statements are missing")
     s.add_parser("check", help="what is stored, what is missing, what is not proven")
     c = s.add_parser("doubts", help="rows kept once that might really be two")
     c.add_argument("--same", type=int, metavar="N")
@@ -185,7 +189,17 @@ def do_import(a):
             db.rollback()
             bad += 1
             print(f"REFUSED  {path.name}: {err}")
+    if db:
+        n, unsure = links.relink(db)
+        db.commit()
+        if n:
+            print(f"LINKED   {n} moves between your own accounts, so they do not count as spending; see `{ME} links`"
+                  + (f" ({unsure} not sure)" if unsure else ""))
     return 1 if bad else 0
+
+
+def do_links(a):
+    print("\n".join(links.report(ask.read_only(Store(a.home).path))))
 
 
 def _name_bank(home, path, bank, kind):
@@ -269,7 +283,32 @@ def do_peek(a):
 
 def do_formats(a):
     for r in sorted(recipebook.load_all(a.home), key=lambda r: r.name):
-        print(f"{r.name:24} {r.bank}, {r.kind or "any kind"}, {r.format} ({r.origin}). {r.verified}")
+        print(f"{r.name:24} {r.bank}, {r.kind or 'any kind'}, {r.format} ({r.origin}). {r.verified}")
+
+
+def do_share(a):
+    """Print a recipe with its evidence, after looking for anything private in it. Nothing is sent."""
+    path = a.home / "recipes" / f"{a.name}.toml"
+    if not path.exists():
+        mine = sorted(p.stem for p in (a.home / "recipes").glob("*.toml"))
+        raise Refused(f"you have not taught it {a.name}. " + (f"Yours: {', '.join(mine)}" if mine else "You have no recipes of your own yet"))
+    text = path.read_text("utf-8")
+    recipe = recipebook.parse(text, a.name, "yours")
+    odd = [line.strip() for line in text.splitlines() if re.search(r"\d(?:[ -]?\d){5,}|[\w.+-]+@[\w-]+\.\w", line)]
+    if odd:
+        raise Refused("these lines may hold an account number or an address. Take that out of "
+                      f"{path}, then try again:\n  " + "\n  ".join(odd))
+    store = Store(a.home)
+    seen = ask.read_only(store.path).execute(
+        "SELECT proof, COUNT(*), SUM(rows_seen) FROM imports WHERE recipe=? GROUP BY proof", (a.name,)).fetchall() if store.path.exists() else []
+    if not seen:
+        raise Refused("import at least one statement with it first, so you can say that it works")
+    files, rows = sum(r[1] for r in seen), sum(r[2] for r in seen)
+    proven = sum(r[1] for r in seen if r[0] in ("balance", "totals"))
+    print(f"Read this over. If nothing in it is about you, paste it at {ISSUES}\n\n"
+          f"Bank: {recipe.bank}\nTried on: {files} file{'' if files == 1 else 's'}, {rows} payments\n"
+          f"Balances met in: {proven} of {files}" + ("" if proven == files else " (the rest print no balance, or not at the end)")
+          + f"\n\n```toml\n{text.strip()}\n```")
 
 
 def do_recipe_help(a):
@@ -365,7 +404,7 @@ def do_find(a):
         print(f'Nothing found for "{words}".')
         return
     if a.list:
-        _table(["date", "merchant", "amount", "currency", "bank", "text"], rows)
+        _table(["date", "merchant", "amount", "currency", "bank", "text", "link"], rows)
         print()
     names = sorted({r[1] for r in rows})
     print(f"Names that match: {', '.join(names[:15])}{' and more' if len(names) > 15 else ''}")
@@ -417,6 +456,7 @@ def do_rebuild(a):
     for id_, sha, n in db.execute("SELECT d.id, i.sha256, d.row_no FROM doubts d JOIN imports i ON i.id=d.import_id").fetchall():
         if (sha, n) in same:
             db.execute("DELETE FROM doubts WHERE id=?", (id_,))
+    links.relink(db)
     db.commit()
     count = db.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
     db.close()

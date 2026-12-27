@@ -6,7 +6,7 @@
 
 | Command | What your AI helper sees |
 | --- | --- |
-| `import`, `learn`, `check`, `rebuild` | Counts, dates, file names, last 4 digits of the account |
+| `import`, `learn`, `check`, `links`, `share`, `rebuild` | Counts, dates, file names, last 4 digits of the account |
 | `peek` | The shape of the page, with names and numbers hidden |
 | `report`, `find`, `balance`, `sql`, `subscriptions`, `doubts` | Your real payments |
 | Opening the statement file itself | Everything. Our guide tells it not to |

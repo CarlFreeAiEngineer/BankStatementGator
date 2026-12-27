@@ -12,4 +12,4 @@ text = ["Details"]
 out = "Debit"
 in = "Credit"
 balance = "Balance"
-drop_newest_day = true   # payments still in progress; the bank rewrites them later
+pending = '^\d\d[A-Z]{3} '   # a payment still in progress; the bank rewrites it later, so its day is left for next time

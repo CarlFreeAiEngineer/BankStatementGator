@@ -16,13 +16,14 @@ import sqlite3
 from collections import defaultdict
 from pathlib import Path
 
+from . import links
 from .model import Recipe, Refused, Row, Statement
 
 SCHEMA = """
 CREATE TABLE accounts (
     id INTEGER PRIMARY KEY,
     bank TEXT NOT NULL,
-    kind TEXT NOT NULL,             -- current, savings, card, payments
+    kind TEXT NOT NULL,             -- current, savings, card, payments, broker
     currency TEXT NOT NULL,
     label TEXT NOT NULL,            -- last four characters of the number, or the name you gave
     fingerprint TEXT,               -- scrambled full number, to recognise it again
@@ -69,13 +70,25 @@ CREATE TABLE doubts (               -- kept once, might really be two
     row_no INTEGER NOT NULL,
     transaction_id INTEGER NOT NULL
 );
+"""
+
+LINKS = """
+CREATE TABLE IF NOT EXISTS links (  -- your own money moving between your own accounts; see links.py
+    out_id INTEGER UNIQUE REFERENCES transactions(id),
+    in_id INTEGER UNIQUE REFERENCES transactions(id),
+    kind TEXT NOT NULL              -- card bill, top-up, own transfer, exchange
+);
+DROP VIEW IF EXISTS tx;
 CREATE VIEW tx AS                   -- the one to ask questions of
 SELECT t.id, t.date, substr(t.date, 1, 7) AS month, a.bank, a.kind AS account_kind, a.label AS account,
        COALESCE(t.payee, t.merchant) AS merchant, t.amount_cents / 100.0 AS amount,
        CASE WHEN t.amount_cents < 0 THEN -t.amount_cents / 100.0 END AS money_out,
        CASE WHEN t.amount_cents > 0 THEN t.amount_cents / 100.0 END AS money_in, a.currency,
-       t.balance_cents / 100.0 AS balance, t.kind, t.text
-FROM transactions t JOIN accounts a ON a.id = t.account_id;
+       t.balance_cents / 100.0 AS balance, t.kind, t.text, l.kind AS link,
+       CASE WHEN t.amount_cents < 0 AND l.kind IS NULL THEN -t.amount_cents / 100.0 END AS spent,
+       CASE WHEN t.amount_cents > 0 AND l.kind IS NULL THEN t.amount_cents / 100.0 END AS earned
+FROM transactions t JOIN accounts a ON a.id = t.account_id
+LEFT JOIN links l ON l.rowid = COALESCE((SELECT rowid FROM links WHERE out_id = t.id), (SELECT rowid FROM links WHERE in_id = t.id));
 """
 # Added later, so older databases get it when they are next opened for writing.
 STATED = """
@@ -125,9 +138,13 @@ class Store:
         OPEN.append(db)
         db.row_factory = sqlite3.Row
         if new:
-            db.executescript("BEGIN;" + SCHEMA + "COMMIT;")
+            db.executescript("BEGIN;" + SCHEMA + LINKS + "COMMIT;")
             if os.name == "posix":
                 self.path.chmod(0o600)
+        elif not db.execute("SELECT 1 FROM sqlite_master WHERE name='links'").fetchone():
+            db.executescript("BEGIN;" + LINKS + "COMMIT;")  # a database from before there were links
+            links.relink(db)
+            db.commit()
         db.execute(STATED)
         return db
 
@@ -292,6 +309,7 @@ class Store:
         else:
             log.setdefault("same", []).append([d["sha256"], d["row_no"]])
         db.execute("DELETE FROM doubts WHERE id=?", (doubt_id,))
+        links.relink(db)
         db.commit()
         self.save_log(log)
 

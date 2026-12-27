@@ -14,7 +14,7 @@ from .model import Recipe, Refused
 READERS = {"csv": read_csv, "pdf": read_pdf, "ofx": read_ofx}
 TOP = {"bank", "kind", "currency", "format", "verified", "merchant_strip"}
 CSV_KEYS = {"date", "date_format", "text", "amount", "out", "in", "direction", "flip", "balance", "ref", "kind",
-            "payee", "currency", "account", "decimal", "drop_newest_day", "whole_days", "sort_dates"}
+            "payee", "currency", "account", "decimal", "drop_newest_day", "fee", "only", "section", "pending", "whole_days", "sort_dates"}
 PDF_KEYS = {"detect", "account", "date_format", "columns", "row", "stop", "skip", "wrapped_text", "decimal",
             "heading_every_page", "period_end", "period_end_format", "opening", "closing", "flip", "whole_days"}
 OFX_KEYS = {*read_ofx.IDS, "flip"}
@@ -50,6 +50,11 @@ def parse(text: str, name: str, origin: str) -> Recipe:
                 re.compile(p)
             except re.error as err:
                 raise Refused(f"recipe {name}: bad pattern in {key}: {err}") from None
+    if fmt == "csv" and "pending" in o:
+        try:
+            re.compile(o["pending"])
+        except re.error as err:
+            raise Refused(f"recipe {name}: bad pattern in pending: {err}") from None
     return Recipe(name, d["bank"], d.get("kind", ""), d.get("currency", ""), fmt, o, d.get("merchant_strip", []),
                   d.get("verified", ""), origin)
 

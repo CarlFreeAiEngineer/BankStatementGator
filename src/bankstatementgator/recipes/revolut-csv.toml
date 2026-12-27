@@ -1,0 +1,16 @@
+bank = "Revolut"
+kind = "current"
+currency = "EUR"         # each row names its own
+format = "csv"
+verified = "2026-12: one real file, every printed balance met"
+
+[csv]
+date = "Completed Date"
+date_format = "%Y-%m-%d %H:%M:%S"
+text = ["Description"]
+amount = "Amount"
+fee = "Fee"
+balance = "Balance"
+kind = "Type"
+currency = "Currency"
+only = { column = "State", is = "COMPLETED" }

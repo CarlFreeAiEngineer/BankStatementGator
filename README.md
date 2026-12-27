@@ -49,6 +49,10 @@ You bought three coffees today, all the same price. That is three payments. But 
 
 People get this wrong. Spreadsheets get this wrong. The gator is very fussy about it. If it can't be sure, it asks you. [How it decides](specs/duplicates.md)
 
+### It knows your left pocket from your right
+
+You buy lunch with your card. Then your bank pays the card. That is one lunch, not two. The gator matches the two sides, so card bills and money moved between your own accounts don't count as spending. If a statement is missing, `bsgator links` says which one. [How it matches them](specs/linked-accounts.md)
+
 ### It checks its math
 
 Your statement prints your balance. The gator adds up every payment and makes sure it gets the same number. If it is off by one cent, it spits the file out and tells you where the problem is.
@@ -64,7 +68,7 @@ Some files don't print a balance. The gator still takes them, but marks them `NO
 
 ## What if it doesn't know my bank?
 
-There are thousands of banks. The gator knows six so far:
+There are thousands of banks, and each one prints its statements its own way. We can't promise yours will work. The gator knows eight so far:
 
 - Bank of Ireland
 - PayPal
@@ -72,8 +76,10 @@ There are thousands of banks. The gator knows six so far:
 - American Express (US)
 - Barclays (US)
 - Capital One 360
+- Revolut
+- Interactive Brokers (only the money you put in and took out)
 
-**If yours is not here, it can often learn.** Just tell it which bank it is:
+**If yours is not here, it can often learn, and you will know if it got it right.** If it reads the page wrong, the balances don't add up, and it refuses the file. Just tell it which bank it is:
 
 ```console
 $ bsgator import statement.pdf --bank "First Bank of the Swamp" --currency USD
@@ -83,7 +89,9 @@ ATE      statement.pdf: 289 rows, 289 new, 0 already known
 
 It tries different ways to read the page until the math works out.
 
-If that fails, your AI helper can teach it. The helper sees only the shape of the page. Names and numbers are hidden. Then you can share what it learned, and the next person at your bank has nothing to do. [How learning works](specs/learning-new-layouts.md)
+If that fails, your AI helper can teach it. The helper sees only the shape of the page. Names and numbers are hidden.
+
+Then please share what it learned, so the next person at your bank has nothing to do. `bsgator share NAME` gets it ready to paste. **[Teach it your bank, step by step](CONTRIBUTING.md)**
 
 **Does your bank offer a download called OFX, QFX, Quicken or QuickBooks?** That is the easiest kind. They are all alike, so the gator should read them from any bank. It asks you once which bank it is. (They have no math to check, so feed it your PDFs too if you want proof that nothing is missing.)
 
@@ -158,6 +166,7 @@ You can run the AI on your own computer too. Then nothing leaves, not even your 
 | `bsgator find coffee` | See how much you spent on something |
 | `bsgator subscriptions` | See charges that keep coming back |
 | `bsgator check` | See if anything is missing |
+| `bsgator links` | See money moving between your own accounts |
 | `bsgator doubts` | Answer the gator's questions |
 | `bsgator import FOLDER --bank "NAME" --currency USD` | Add statements from a new bank |
 | `bsgator sql "SELECT ..."` | Ask anything, if you know SQL |
@@ -166,9 +175,10 @@ Your database is in a folder called `BankStatementGator` in your home folder. It
 
 ## More to read
 
-- [Help it learn your bank](CONTRIBUTING.md)
+- [Teach it your bank](CONTRIBUTING.md)
 - [Who sees what](specs/privacy.md)
 - [How it avoids counting twice](specs/duplicates.md)
+- [How it matches your accounts](specs/linked-accounts.md)
 - [How it learns new banks](specs/learning-new-layouts.md)
 - [How to write a recipe](src/bankstatementgator/recipes.md) (for AI helpers and programmers)
 
