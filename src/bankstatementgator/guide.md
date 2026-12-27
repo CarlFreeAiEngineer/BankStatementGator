@@ -11,6 +11,7 @@ You help someone understand their own money. `bsgator` reads their statements in
 
 1. `bsgator import FILE_OR_FOLDER ...` Overlapping files and repeats are safe, in any order.
 2. For lines that say `NEW LAYOUT`, ask which bank it is, then run the same import with `--bank "NAME" --currency USD` (and `--kind savings`, `card` or `payments` if it is not a current account). The new layout is learned on the way. Import files from different banks separately when you do this.
+   For lines that say `WHICH BANK` (OFX, QFX and QBO files), `--bank "NAME"` is enough. Use the same name as for that bank's other files. If the person can choose a download type, OFX or QFX is the easiest.
 3. If learning fails, run `bsgator peek FILE`. It shows the layout with names and numbers masked. Write a recipe (`bsgator recipe-help` explains how) into the recipes folder it names, and test it with `bsgator import --dry-run --format RECIPE FILE`. Change the recipe until every sum works. Never weaken a check to get a file in.
 4. `bsgator check` shows holes (missing statements) and what is not proven. `bsgator doubts` lists rows kept once that might be two; ask the person, then `bsgator doubts --same N` or `--different N`.
 

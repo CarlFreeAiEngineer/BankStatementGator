@@ -77,6 +77,14 @@ SELECT t.id, t.date, substr(t.date, 1, 7) AS month, a.bank, a.kind AS account_ki
        t.balance_cents / 100.0 AS balance, t.kind, t.text
 FROM transactions t JOIN accounts a ON a.id = t.account_id;
 """
+# Added later, so older databases get it when they are next opened for writing.
+STATED = """
+CREATE TABLE IF NOT EXISTS stated_balances ( -- given by the bank for a day, tied to no transaction
+    account_id INTEGER NOT NULL REFERENCES accounts(id),
+    date TEXT NOT NULL,
+    balance_cents INTEGER NOT NULL,
+    import_id INTEGER NOT NULL REFERENCES imports(id)
+)"""
 
 
 OPEN: list[sqlite3.Connection] = []  # closed when the command ends; Windows cannot replace an open file
@@ -120,6 +128,7 @@ class Store:
             db.executescript("BEGIN;" + SCHEMA + "COMMIT;")
             if os.name == "posix":
                 self.path.chmod(0o600)
+        db.execute(STATED)
         return db
 
     def log(self) -> dict:
@@ -153,7 +162,7 @@ class Store:
     # -- importing -------------------------------------------------------
 
     def account(self, db, recipe: Recipe, st: Statement, given: str | None) -> int:
-        key = (recipe.bank, recipe.kind, st.currency)
+        key = (recipe.bank, st.kind or recipe.kind, st.currency)
         number = re.sub(r"\W+", "", st.account or "")
         mine = db.execute("SELECT * FROM accounts WHERE bank=? AND kind=? AND currency=? ORDER BY id", key).fetchall()
         if given:
@@ -166,6 +175,9 @@ class Store:
             for a in mine:
                 if a["fingerprint"] == print_:
                     return a["id"]
+            same = self._same_number(db, key, number, print_, mine)
+            if same:
+                return same
             nameless = [a for a in mine if a["fingerprint"] is None and a["label"] == "main"]
             if nameless:  # an export without a number came first; now we learn its number
                 db.execute("UPDATE accounts SET label=?, fingerprint=? WHERE id=?",
@@ -182,21 +194,39 @@ class Store:
         return db.execute("INSERT INTO accounts (bank, kind, currency, label, fingerprint) VALUES (?,?,?,?,?)",
                           (*key, label, print_)).lastrowid
 
+    def _same_number(self, db, key, number, print_, mine):
+        """The account under another kind, or known by its last four digits only."""
+        a = db.execute("SELECT id FROM accounts WHERE bank=? AND currency=? AND fingerprint=?", (key[0], key[2], print_)).fetchone()
+        if a:
+            return a["id"]
+        short = lambda label: hashlib.sha256(label.encode()).hexdigest()  # noqa: E731
+        near = [a for a in mine if a["label"] == number[-4:] and a["fingerprint"]
+                and (len(number) == 4 or a["fingerprint"] == short(a["label"]))]
+        if len(number) < 4 or len(near) != 1:
+            return None
+        if len(number) > 4:
+            db.execute("UPDATE accounts SET fingerprint=? WHERE id=?", (print_, near[0]["id"]))
+        return near[0]["id"]
+
     def add(self, db, sha, name, recipe: Recipe, st: Statement, given=None, different=()) -> dict:
         """Store one statement. Returns counts, or None if this file is known."""
         acct = self.account(db, recipe, st, given)
         if db.execute("SELECT 1 FROM imports WHERE sha256=? AND account_id=?", (sha, acct)).fetchone():
             return None
-        rows, whole = st.rows, bool(recipe.options.get("whole_days"))
+        rows, whole = st.rows, bool(recipe.options.get("whole_days")) or recipe.format == "ofx"
         first, last = rows[0].date, rows[-1].date
         forced = {n for s, n in different if s == sha}
-        found, doubts = match(self._stored(db, acct, first, last), self._witnesses(db, acct),
+        stored = self._stored(db, acct, first, last)
+        trust = recipe.format != "ofx" or ids_hold(stored, rows, recipe.name)
+        found, doubts = match(stored, self._witnesses(db, acct),
                               rows, recipe.name, whole, forced,
-                              {d: self._day_order(db, acct, d) for d in {first, last}})
+                              {d: self._day_order(db, acct, d) for d in {first, last}}, trust)
         imp = db.execute(
             "INSERT INTO imports (sha256, account_id, file, recipe, proof, first_date, last_date, whole_days, rows_seen)"
             " VALUES (?,?,?,?,?,?,?,?,?)",
             (sha, acct, name, recipe.name, st.proof, first, last, whole, len(rows))).lastrowid
+        if st.stated:
+            db.execute("INSERT INTO stated_balances VALUES (?,?,?,?)", (acct, *st.stated, imp))
         new = 0
         for n, r in enumerate(rows):
             tx = found.get(n)
@@ -217,7 +247,7 @@ class Store:
         return db.execute(
             "INSERT INTO transactions (account_id, date, amount_cents, balance_cents, text, merchant, payee, kind, ref)"
             " VALUES (?,?,?,?,?,?,?,?,?)",
-            (acct, r.date, r.amount, r.balance, r.text, merchant(r.text, recipe.merchant_strip),
+            (acct, r.date, r.amount, r.balance, r.text, merchant(r.name or r.text, recipe.merchant_strip),
              r.payee, r.kind, r.ref)).lastrowid
 
     def _stored(self, db, acct, first, last):
@@ -266,7 +296,16 @@ class Store:
         self.save_log(log)
 
 
-def match(stored, witnesses, rows: list[Row], recipe: str, whole: bool, forced=frozenset(), day_order=None):
+def ids_hold(stored, rows: list[Row], recipe: str) -> bool:
+    """Some banks number the same payments afresh in every OFX download. Then the
+    ids of two downloads differ where the payments do not, and prove nothing."""
+    old = {(t["date"], t["amount_cents"], norm(t["text"])) for t in stored if recipe in t["recipes"] and t["ref"]}
+    ids = {(t["date"], t["amount_cents"], t["ref"]) for t in stored}
+    seen_again = any((r.date, r.amount, norm(r.text)) in old for r in rows if r.ref)
+    return not seen_again or any((r.date, r.amount, r.ref) in ids for r in rows)
+
+
+def match(stored, witnesses, rows: list[Row], recipe: str, whole: bool, forced=frozenset(), day_order=None, trust_ids=True):
     """Pair new rows with stored ones -> ({row number: transaction id}, doubts).
 
     A pair needs the same date and amount. Each stored row can be used once, so
@@ -320,7 +359,7 @@ def match(stored, witnesses, rows: list[Row], recipe: str, whole: bool, forced=f
                     break
 
     def ids_differ(r, t):
-        return bool(r.ref and t["ref"] and r.ref != t["ref"] and recipe in t["recipes"])
+        return bool(trust_ids and r.ref and t["ref"] and r.ref != t["ref"] and recipe in t["recipes"])
 
     everything = range(len(rows))
     # 1. The bank's own id settles it.

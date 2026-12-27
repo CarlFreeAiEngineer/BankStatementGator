@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from itertools import permutations
 from pathlib import Path
 
-from . import read_csv, read_pdf
+from . import read_csv, read_ofx, read_pdf
 from .model import Recipe, Refused, cents
 
 NEED = 5  # balances that must be met before a guess counts as proven
@@ -68,6 +68,9 @@ def is_safe(text: str) -> bool:
 
 def peek(path: Path, max_lines=60) -> str:
     out = []
+    if path.suffix.lower() in read_ofx.SUFFIXES:
+        return "\n".join(["--- OFX tags, with the values masked", *(
+            f"{'  ' * d}{tag} {mask(v)}".rstrip() for d, tag, v in read_ofx.outline(path)[:max_lines])])
     if path.suffix.lower() == ".pdf":
         for p, page in enumerate(read_pdf.pages(path), 1):
             out.append(f"--- page {p}: number before each word is its left edge, after ] is its right edge")

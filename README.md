@@ -21,7 +21,7 @@ It is free. You do not give anyone your bank password.
 ## How it works
 
 1. Download statements from your bank's website, like you always could.
-2. Give them to the gator. It eats PDF and CSV files (a CSV is a simple spreadsheet file).
+2. Give them to the gator. It eats PDF, CSV (a simple spreadsheet file) and OFX files (made for money programs like Quicken).
 3. Ask your AI helper about your money. Or use the gator's own reports.
 
 ```console
@@ -85,7 +85,13 @@ It tries different ways to read the page until the math works out.
 
 If that fails, your AI helper can teach it. The helper sees only the shape of the page. Names and numbers are hidden. Then you can share what it learned, and the next person at your bank has nothing to do. [How learning works](specs/learning-new-layouts.md)
 
-**It can't do these yet:** scanned paper, OFX files, and PDFs with more than one account in them. Credit card PDFs with no column titles need some help from your AI helper.
+**Does your bank offer a download called OFX, QFX, Quicken or QuickBooks?** That is the easiest kind. They are all alike, so the gator should read them from any bank. It asks you once which bank it is. (They have no math to check, so feed it your PDFs too if you want proof that nothing is missing.)
+
+```console
+$ bsgator import download.qfx --bank "First Bank of the Swamp"
+```
+
+**It can't do these yet:** scanned paper, investment accounts, and PDFs with more than one account in them. Credit card PDFs with no column titles need some help from your AI helper.
 
 ## Get it
 

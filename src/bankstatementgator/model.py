@@ -19,6 +19,7 @@ class Row:
     kind: str | None = None
     payee: str | None = None
     where: str = ""             # "page 2, line 14", safe to print
+    name: str | None = None     # the merchant part of the text, if the file keeps it apart
     printed: bool = False       # the balance came from the bank, not from our sums
 
 
@@ -30,7 +31,9 @@ class Statement:
     opening: int | None = None
     closing: int | None = None
     checks: int = 0             # how many times the sums met a printed balance
-    proof: str = "none"         # balance, totals, partly, none
+    proof: str = "none"         # balance, totals, partly, direct (OFX: the bank's own data), none
+    kind: str | None = None     # when the file says so itself; else the recipe's
+    stated: tuple[str, int] | None = None  # (day, cents): a balance the bank gave, tied to no row
 
     def prove(self):
         """Add the rows up. Each printed balance must be met exactly. Rows with
@@ -73,7 +76,7 @@ class Recipe:
     bank: str
     kind: str
     currency: str
-    format: str                 # csv or pdf
+    format: str                 # csv, pdf or ofx
     options: dict = field(default_factory=dict)
     merchant_strip: list = field(default_factory=list)
     verified: str = ""

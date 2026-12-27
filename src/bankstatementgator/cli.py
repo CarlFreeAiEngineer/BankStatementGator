@@ -9,13 +9,14 @@ import sys
 from importlib import resources
 from pathlib import Path
 
-from . import ask, fake, learn, offline, recipebook
-from .model import Refused
+from . import ask, fake, learn, offline, read_ofx, recipebook
+from .model import Recipe, Refused
 from .store import Store, close_all, digest, holes
 
 KINDS = ["current", "savings", "card", "payments"]
 PROOF = {"balance": "every printed balance met", "totals": "opening and closing balance met",
-         "partly": "balances met, but the last rows have none after them", "none": "NOT PROVEN: no balances in this file"}
+         "partly": "balances met, but the last rows have none after them", "none": "NOT PROVEN: no balances in this file",
+         "direct": "the bank's own data, with no running balance to prove nothing is missing"}
 
 
 def _me():
@@ -47,9 +48,9 @@ def main(argv=None):
     c.add_argument("paths", nargs="+", type=Path)
     c.add_argument("--format", help="use this recipe only")
     c.add_argument("--account", help="a name for the account, when the file does not say")
-    c.add_argument("--bank", help="with --currency: learn any new layout on the way, as this bank's")
+    c.add_argument("--bank", help="with --currency (not needed for OFX): learn any new layout on the way, as this bank's")
     c.add_argument("--currency", help="EUR, USD, ...")
-    c.add_argument("--kind", choices=KINDS, default="current")
+    c.add_argument("--kind", choices=KINDS, help="default current; OFX files say it themselves")
     c.add_argument("--dry-run", action="store_true", help="read and prove, store nothing")
     c = s.add_parser("learn", help="work out a layout nobody has written a recipe for")
     c.add_argument("path", type=Path)
@@ -102,7 +103,7 @@ def _files(paths, home):
     for path in paths:
         path = path.expanduser()
         if path.is_dir():
-            yield from sorted(f for f in path.rglob("*") if f.suffix.lower() in (".csv", ".pdf", ".tsv") and f.is_file()
+            yield from sorted(f for f in path.rglob("*") if f.suffix.lower() in (".csv", ".pdf", ".tsv", *read_ofx.SUFFIXES) and f.is_file()
                               and home not in f.resolve().parents)
         elif path.exists():
             yield path
@@ -130,15 +131,20 @@ def do_import(a):
             print(f"SEEN     {path.name}: you already fed me that one")
             continue
         known.add(sha)
+        ofx = recipebook.format_of(path) == "ofx"
         try:
             try:
-                recipe, sts = recipebook.read_file(path, recipes)
+                recipe, sts = recipebook.read_file(path, recipes, bool(a.format))
             except recipebook.Unknown:
-                if not (a.bank and a.currency) or a.format or a.dry_run:
+                if not (a.bank and (a.currency or ofx)) or a.format or a.dry_run:
                     raise
-                _teach(a.home, path, a.bank, a.kind, a.currency)
-                recipes = _recipes(a)
-                recipe, sts = recipebook.read_file(path, recipes)
+                if ofx:
+                    recipe, sts = _name_bank(a.home, path, a.bank, a.kind)
+                    recipes = _recipes(a)
+                else:
+                    _teach(a.home, path, a.bank, a.kind or "current", a.currency)
+                    recipes = _recipes(a)
+                    recipe, sts = recipebook.read_file(path, recipes)
             sts = [st for st in sts if st.rows]
             if not sts:
                 print(f"EMPTY    {path.name}: no transactions in it")
@@ -146,6 +152,11 @@ def do_import(a):
             ready.append((min(st.rows[0].date for st in sts), path, sha, recipe, sts))
         except recipebook.Unknown:
             bad += 1
+            if ofx:
+                called = read_ofx.identity(path).get("org")
+                print(f"WHICH BANK  {path.name}: " + (f'it calls its bank "{called}". ' if called else "it does not name its bank. ")
+                      + f'Say which bank that is:  {ME}{where} import "{path}" --bank "BANK NAME"')
+                continue
             print(f'NEW LAYOUT  {path.name}: which bank is it from? Then run  {ME}{where} import "{path}" '
                   '--bank "BANK NAME" --currency USD')
         except Refused as err:
@@ -177,10 +188,36 @@ def do_import(a):
     return 1 if bad else 0
 
 
+def _name_bank(home, path, bank, kind):
+    """An OFX file needs no learning, only the bank's real name. Remember it -> (recipe, statements)."""
+    recipes = recipebook.load_all(home)
+    # The same bank typed differently would become a second bank, and count everything twice.
+    bank = next((r.bank for r in recipes if r.bank.lower() == bank.lower()), bank)
+    ids = read_ofx.identity(path)
+    old = next((r for r in recipes if r.format == "ofx" and r.bank == bank and r.kind == (kind or "")
+                and {k: v for k, v in r.options.items() if k in read_ofx.IDS} == ids), None)
+    if old:
+        return recipebook.read_file(path, [old], True)
+    stem = (re.sub(r"[^a-z0-9]+", "-", bank.lower()).strip("-") or "bank") + "-ofx"
+    name, n = stem, 2
+    while any(r.name == name for r in recipes):
+        name, n = f"{stem}-{n}", n + 1
+    recipe = Recipe(name, bank, kind or "", "", "ofx", ids, [], "", "yours")
+    got = recipebook.read_file(path, [recipe], True)
+    target = home / "recipes" / f"{name}.toml"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(recipebook.to_toml(recipe), "utf-8")
+    print(f"NOTED    {name}: " + (f"files like this one are from {bank}." if ids else
+          f"{path.name} is from {bank}. It does not say so itself, so give --bank each time.") + f" Saved in {target}")
+    return got
+
+
 def do_learn(a):
     path = a.path.expanduser()
     if not path.exists():
         raise Refused(f"no such file: {path}")
+    if recipebook.format_of(path) == "ofx":
+        raise Refused(f'an OFX file needs no learning. Run  {ME} import "{path}" --bank "{a.bank}"')
     _teach(a.home, path, a.bank, a.kind, a.currency, a.name, a.date_format, a.unproven)
 
 
@@ -232,7 +269,7 @@ def do_peek(a):
 
 def do_formats(a):
     for r in sorted(recipebook.load_all(a.home), key=lambda r: r.name):
-        print(f"{r.name:24} {r.bank}, {r.kind}, {r.format} ({r.origin}). {r.verified}")
+        print(f"{r.name:24} {r.bank}, {r.kind or "any kind"}, {r.format} ({r.origin}). {r.verified}")
 
 
 def do_recipe_help(a):
@@ -245,9 +282,9 @@ def do_guide(a):
 
 
 def do_balance(a):
-    for name, cur, day, cents in ask.balances(Store(a.home).path, a.on):
+    for name, cur, day, cents, worked_out in ask.balances(Store(a.home).path, a.on):
         print(f"{name}: " + (f"{cents / 100:.2f} {cur}" if cents is not None else f"not known, its files print no balance ({cur})")
-              + f", last change {day}")
+              + (f", last change {day}" if worked_out or cents is None else f", as the bank gave it on {day}"))
 
 
 def do_check(a):
@@ -369,7 +406,7 @@ def do_rebuild(a):
             fresh.path.unlink()
             raise Refused(f"recipe {f['recipe']} is gone; the old database is untouched")
         try:
-            recipe, sts = recipebook.read_file(path, [recipes[f["recipe"]]])
+            recipe, sts = recipebook.read_file(path, [recipes[f["recipe"]]], True)
             for st in sts:
                 if st.rows:
                     fresh.add(db, f["sha256"], path.name, recipe, st, f["account"], log["different"])

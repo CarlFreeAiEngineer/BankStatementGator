@@ -4,6 +4,7 @@ that no real one is ever needed in this repository."""
 import csv
 import random
 from datetime import date, timedelta
+from xml.sax.saxutils import escape
 
 SHOPS = ["Mudbank Coffee", "Reed & Rush Grocers", "Lily Pad Books", "Bayou Fuel", "Snap Hardware", "Heron Pharmacy",
          "Cypress Cinema", "The Damp Fork", "Marsh Mart", "Otter Laundry"]
@@ -45,6 +46,31 @@ def write_csv(path, rows):
         for d, text, a, b in reversed(rows):
             w.writerow([d.strftime("%d/%m/%Y"), text.upper(), money(a) if a < 0 else "", money(a) if a > 0 else "",
                         f"{b / 100:.2f}"])
+
+
+def write_ofx(path, accounts, org="SWAMP1", xml=False, ids=lambda i: f"T{i:06}", stated=True):
+    """accounts: [(type, number, [(id number, row of the ledger)])], type CHECKING, SAVINGS or CARD.
+    Old style leaves values unclosed, as most US banks do."""
+    v = lambda tag, value: f"<{tag}>{escape(str(value))}" + (f"</{tag}>" if xml else "")  # noqa: E731
+    out = ['<?xml version="1.0" encoding="UTF-8"?>' if xml else "OFXHEADER:100\nDATA:OFXSGML\nVERSION:102\nENCODING:USASCII\nCHARSET:1252\n",
+           "<OFX>", "<SIGNONMSGSRSV1><SONRS>", v("LANGUAGE", "ENG")]
+    if org:
+        out += ["<FI>", v("ORG", org), v("FID", 9), "</FI>"]
+    out.append("</SONRS></SIGNONMSGSRSV1>")
+    for kind, number, rows in accounts:
+        card = "CC" if kind == "CARD" else ""
+        out += [f"<{card}STMTRS>", v("CURDEF", "USD"), f"<{card or 'BANK'}ACCTFROM>"]
+        out += [v("ACCTID", number)] if card else [v("BANKID", "000000000"), v("ACCTID", number), v("ACCTTYPE", kind)]
+        out += [f"</{card or 'BANK'}ACCTFROM>", "<BANKTRANLIST>"]
+        for i, (d, text, a, b) in reversed(rows):
+            out += ["<STMTTRN>", v("TRNTYPE", "DEBIT" if a < 0 else "CREDIT"), v("DTPOSTED", d.strftime("%Y%m%d120000[0:GMT]")),
+                    v("TRNAMT", f"{a / 100:.2f}"), v("FITID", ids(i)), v("NAME", text), "</STMTTRN>"]
+        out.append("</BANKTRANLIST>")
+        if stated:
+            out += ["<LEDGERBAL>", v("BALAMT", f"{rows[-1][1][3] / 100:.2f}"), v("DTASOF", rows[-1][1][0].strftime("%Y%m%d")),
+                    "</LEDGERBAL>"]
+        out.append(f"</{card}STMTRS>")
+    path.write_text("\n".join([*out, "</OFX>"]) + "\n", "utf-8")
 
 
 def write_pdf(path, rows, bank="First Bank of the Swamp", number="00112233"):

@@ -20,6 +20,17 @@ If guessing fails, `bsgator peek FILE` shows the shape of the page. Letters beco
 
 Send us the recipe, and nobody else at your bank has to do this again. [How to send it](../CONTRIBUTING.md). A recipe can't run anything on your computer. A bad one can only be wrong, and the math catches that.
 
+## OFX, QFX and QBO files need no learning (works now)
+
+Banks make these for money programs like Quicken, and they are all built the same way. So one reader covers every bank, and it reads checking, savings and cards from one file.
+
+- **It asks for the bank's name once.** The file may call its bank "B1". Give the name you use for that bank's other files, or the gator will think it is a second bank and count things twice. A file that names no bank needs `--bank` every time.
+- **There is no math to check.** These files give one balance at most, and it is often today's balance, not the one that goes with the last payment. So the gator shows it in `bsgator balance` as "as the bank gave it", and does not use it as proof. It cannot notice missing payments from these files alone.
+- **Plus and minus signs.** If every purchase in a file is marked as money coming in, the gator refuses the file.
+- **Investment accounts** are refused for now.
+
+So far this is tested with pretend files only. Done when files from three real banks have been compared with their PDF statements.
+
 ## If a bank changes its statements
 
 The old recipe stops working, and the gator refuses the file instead of reading it wrong. Teach it the new one under a new name, like `boi-pdf-2027`. Keep the old recipe for your old statements.
@@ -33,7 +44,6 @@ The old recipe stops working, and the gator refuses the file instead of reading 
 ## What we will add next, in order
 
 1. **Guessing card PDFs that have no column titles.** Most US credit cards are like this. Recipes for them work now, but someone has to write them. Done when `learn` can solve the Pelican card in our tests.
-2. **OFX and QFX files.** Many US banks offer these. They are all alike, so one reader covers every bank.
-3. **More than one account in a PDF.** The gator can't read these yet.
-4. **Scanned paper.** The computer has to turn a picture into words, and it makes mistakes. The math will catch wrong numbers, so a scan gets in only if it adds up.
-5. **Step 2 with a small AI on your own computer.** A small AI can already do step 1 and answer questions with no internet ([how well](../local-ai/README.md)). Writing a recipe from `peek` has not been tried yet. Done when an AI that fits on a normal laptop can write recipes that work.
+2. **More than one account in a PDF.** The gator can't read these yet.
+3. **Scanned paper.** The computer has to turn a picture into words, and it makes mistakes. The math will catch wrong numbers, so a scan gets in only if it adds up.
+4. **Step 2 with a small AI on your own computer.** A small AI can already do step 1 and answer questions with no internet ([how well](../local-ai/README.md)). Writing a recipe from `peek` has not been tried yet. Done when an AI that fits on a normal laptop can write recipes that work.

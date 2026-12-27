@@ -62,14 +62,20 @@ def find(path, words, start, end):
 
 
 def balances(path, on=None):
-    """Each account's balance at the end of a day -> [(account, currency, date of last change, cents or None)]."""
+    """Each account's balance at the end of a day -> [(account, currency, day, cents or None, worked out)].
+    Worked out from the rows if we can, else the last one the bank stated (OFX files do)."""
     db, out = read_only(path), []
+    has_stated = db.execute("SELECT 1 FROM sqlite_master WHERE name='stated_balances'").fetchone()
     for id_, bank, kind, label, cur in db.execute("SELECT id, bank, kind, label, currency FROM accounts ORDER BY id").fetchall():
         rows = db.execute("SELECT date, amount_cents, balance_cents FROM transactions WHERE account_id=? AND date<=?"
                           " ORDER BY date, id", (id_, on or "9999")).fetchall()
         if rows:
             known = all(r[2] is not None for r in rows)
-            out.append((f"{bank} {kind} {label}", cur, rows[-1][0], holes(rows)[1] if known else None))
+            stated = None if known or not has_stated else db.execute(
+                "SELECT date, balance_cents FROM stated_balances WHERE account_id=? AND date<=? ORDER BY date DESC, import_id DESC",
+                (id_, on or "9999")).fetchone()
+            day, cents = (rows[-1][0], holes(rows)[1]) if known else stated or (rows[-1][0], None)
+            out.append((f"{bank} {kind} {label}", cur, day, cents, known))
     return out
 
 

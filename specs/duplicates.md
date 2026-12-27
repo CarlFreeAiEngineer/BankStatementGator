@@ -14,7 +14,7 @@ It treats each file as a witness, and asks what that witness really saw.
 
 Two payments in the *same file* are always two payments. When a new file comes in, each of its payments can match only one payment the gator already has. The account, day and amount must be the same. Then it looks for proof, best proof first:
 
-1. **The bank's own payment number**, if there is one.
+1. **The bank's own payment number**, if there is one. (Some banks give the same payment a new number in every OFX download. If two downloads show the same payments but share no numbers, the gator ignores the numbers.)
 2. **Where two files meet.** If one file ends and another starts on the same day, the end of one is the start of the other. The gator lines up the two lists. This is what gets the drill right.
 3. **The balance after the payment.**
 4. **Counting.** If both files show the whole day, they must agree on how many payments there were.

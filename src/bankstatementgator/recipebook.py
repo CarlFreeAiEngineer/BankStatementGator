@@ -8,15 +8,22 @@ import tomllib
 from importlib import resources
 from pathlib import Path
 
-from . import read_csv, read_pdf
+from . import read_csv, read_ofx, read_pdf
 from .model import Recipe, Refused
 
-READERS = {"csv": read_csv, "pdf": read_pdf}
+READERS = {"csv": read_csv, "pdf": read_pdf, "ofx": read_ofx}
 TOP = {"bank", "kind", "currency", "format", "verified", "merchant_strip"}
 CSV_KEYS = {"date", "date_format", "text", "amount", "out", "in", "direction", "flip", "balance", "ref", "kind",
             "payee", "currency", "account", "decimal", "drop_newest_day", "whole_days", "sort_dates"}
 PDF_KEYS = {"detect", "account", "date_format", "columns", "row", "stop", "skip", "wrapped_text", "decimal",
             "heading_every_page", "period_end", "period_end_format", "opening", "closing", "flip", "whole_days"}
+OFX_KEYS = {*read_ofx.IDS, "flip"}
+KEYS = {"csv": CSV_KEYS, "pdf": PDF_KEYS, "ofx": OFX_KEYS}
+
+
+def format_of(path: Path) -> str:
+    s = path.suffix.lower()
+    return "pdf" if s == ".pdf" else "ofx" if s in read_ofx.SUFFIXES else "csv"
 
 
 def parse(text: str, name: str, origin: str) -> Recipe:
@@ -26,11 +33,11 @@ def parse(text: str, name: str, origin: str) -> Recipe:
         raise Refused(f"recipe {name}: {err}") from None
     fmt = d.get("format")
     if fmt not in READERS:
-        raise Refused(f"recipe {name}: format must be csv or pdf")
+        raise Refused(f"recipe {name}: format must be csv, pdf or ofx")
     o = d.get(fmt, {})
-    unknown = (set(d) - TOP - {fmt}) | (set(o) - (CSV_KEYS if fmt == "csv" else PDF_KEYS))
-    missing = {"bank", "kind", "currency"} - set(d)
-    missing |= ({"date", "date_format", "text"} if fmt == "csv" else {"date_format"}) - set(o)
+    unknown = (set(d) - TOP - {fmt}) | (set(o) - KEYS[fmt])
+    missing = ({"bank"} if fmt == "ofx" else {"bank", "kind", "currency"}) - set(d)
+    missing |= {"csv": {"date", "date_format", "text"}, "pdf": {"date_format"}, "ofx": set()}[fmt] - set(o)
     if fmt == "pdf" and not ("row" in o) ^ ("columns" in o):
         missing.add("exactly one of columns / row")
     if fmt == "csv" and not ("amount" in o or {"out", "in"} <= set(o)):
@@ -43,7 +50,7 @@ def parse(text: str, name: str, origin: str) -> Recipe:
                 re.compile(p)
             except re.error as err:
                 raise Refused(f"recipe {name}: bad pattern in {key}: {err}") from None
-    return Recipe(name, d["bank"], d["kind"], d["currency"], fmt, o, d.get("merchant_strip", []),
+    return Recipe(name, d["bank"], d.get("kind", ""), d.get("currency", ""), fmt, o, d.get("merchant_strip", []),
                   d.get("verified", ""), origin)
 
 
@@ -58,10 +65,15 @@ def load_all(home: Path) -> list[Recipe]:
     return list(found.values())
 
 
-def read_file(path: Path, recipes: list[Recipe]):
-    """Try every recipe that recognises the file -> (recipe, statements)."""
-    fmt = "pdf" if path.suffix.lower() == ".pdf" else "csv"
-    fits = [r for r in recipes if r.format == fmt and READERS[fmt].matches(path, r)]
+def read_file(path: Path, recipes: list[Recipe], chosen=False):
+    """Try every recipe that recognises the file -> (recipe, statements).
+    chosen: someone picked the recipe, so it need not recognise an OFX file by the bank's name."""
+    fmt = format_of(path)
+    if fmt == "ofx":
+        read_ofx.tree(path)  # says so if it is damaged, before anyone is asked which bank it is
+    fits = [r for r in recipes if r.format == fmt and (fmt == "ofx" and chosen or READERS[fmt].matches(path, r))]
+    if fmt == "ofx" and not chosen:  # a file that names no bank could be from any bank
+        fits = [r for r in fits if any(k in r.options for k in read_ofx.IDS)]
     if not fits:
         if fmt == "pdf":
             read_pdf.pages(path)  # says so if it is a scan or locked
@@ -75,7 +87,7 @@ def read_file(path: Path, recipes: list[Recipe]):
     if not good:
         raise Refused("; ".join(errors))
     # A layout that adds up beats one that merely fits.
-    strength = {"balance": 3, "totals": 2, "partly": 1, "none": 0}
+    strength = {"balance": 3, "direct": 3, "totals": 2, "partly": 1, "none": 0}
     good.sort(key=lambda g: -min((strength[s.proof] for s in g[1]), default=0))
     if len(good) > 1:
         best = [min((strength[s.proof] for s in g[1]), default=0) for g in good]
@@ -98,7 +110,7 @@ def to_toml(r: Recipe) -> str:
             return "{ " + ", ".join(f"{k} = {val(x)}" for k, x in v.items()) + " }"
         return json.dumps(v, ensure_ascii=False)
 
-    out = [f"{k} = {val(getattr(r, k))}" for k in ("bank", "kind", "currency", "format", "verified")]
+    out = [f"{k} = {val(getattr(r, k))}" for k in ("bank", "kind", "currency", "format", "verified") if getattr(r, k)]
     out += ["", f"[{r.format}]"]
     out += [f"{k} = {val(v)}" for k, v in r.options.items() if k != "columns"]
     if "columns" in r.options:

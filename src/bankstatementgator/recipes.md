@@ -41,6 +41,20 @@ amount = "Amount"                                             # signed; money ou
 
 Optional: `ref` (the bank's own transaction id, which settles duplicates), `payee`, `kind`, `currency`, `account` (columns), `decimal = ","`, `whole_days = true` (the site exports by date range, so a file never holds part of a day), `drop_newest_day = true` (the newest day holds payments still in progress), `sort_dates = true` (rows come in no order).
 
+## OFX, QFX, QBO
+
+`bsgator import FILE --bank "NAME"` writes this one for you. It only says which bank the file's own name for itself means. `kind` and `currency` come from the file, so leave them out.
+
+```toml
+bank = "First Bank of the Swamp"
+format = "ofx"
+
+[ofx]
+org = "SWAMP1"              # ORG and FID as the file has them, or bank_id if it has neither
+fid = "9"
+# flip = true               # only if all its plus and minus signs are the wrong way round
+```
+
 ## PDF with column headings
 
 ```toml
