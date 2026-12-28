@@ -130,6 +130,13 @@ chmod +x bsgator
 
 Older Intel Mac? Use `bsgator-mac-x64`. Linux on an ARM chip? Use `bsgator-linux-arm64`.
 
+**Did you download it with your web browser instead?** Then your computer may stop it the first time, because we don't pay Apple or Microsoft to vouch for it. The lines above avoid that on a Mac. If you are stopped:
+
+- **Mac:** it says Apple could not check the program. In the terminal, go to the folder it is in and type `xattr -d com.apple.quarantine bsgator-mac-arm64`, then `chmod +x bsgator-mac-arm64`.
+- **Windows:** it says "Windows protected your PC". Click **More info**, then **Run anyway**.
+
+Want to be sure you got the real file? Each [release](https://github.com/CarlFreeAiEngineer/BankStatementGator/releases/latest) has a `checksums.txt` to compare it with.
+
 The last line makes some pretend statements, so you can play before you use real ones. It tells you what to type next.
 
 On this page we write `bsgator`. If you downloaded it this way, type `./bsgator` (Mac, Linux) or `.\bsgator.exe` (Windows), from the folder it is in.
