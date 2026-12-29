@@ -15,6 +15,8 @@ This means an AI helper can file all your statements without seeing your payment
 
 **On your computer.** The folder `BankStatementGator` holds your database, a copy of each statement, and a list of what you added. On Mac and Linux, other users of the computer can't open it. The files are not locked with a password, so turn on your computer's disk encryption (FileVault on a Mac, BitLocker on Windows).
 
+**The try-it page.** The gator also runs inside a web page ([website/](../website/build.py)). Your files are read by the page, on your computer, and forgotten when you close it. The page's own rules (its Content-Security-Policy, which the browser enforces) let it talk only to the site it came from, and that is a plain set of files with nothing to receive yours.
+
 **In this project.** There are no real statements here. Our tests use pretend money.
 
 For programmers: the block is a Python audit hook in `offline.py`. It stops Python code, including the libraries we use. Compiled code could in theory go around it, which is why unplugging is the full test.

@@ -16,6 +16,8 @@ You could give the whole pile to ChatGPT. But you don't want to tell ChatGPT whe
 
 The gator knows what you spend on takeout, and on ChatGPT, and it won't say a word to anyone except you. It keeps all your data exclusively on your local device. Want to ask in plain English and still tell nobody? [Use an AI that runs on your own computer too](local-ai/README.md).
 
+**[Feed it right now, in your browser](https://carlfreeaiengineer.github.io/BankStatementGator/).** It comes with a year of pretend statements. Turn off your Wi-Fi once it has loaded, and it keeps working.
+
 It is free. You do not give anyone your bank password.
 
 ## How it works
